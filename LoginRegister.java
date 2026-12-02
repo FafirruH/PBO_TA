@@ -16,7 +16,6 @@ import javax.swing.table.DefaultTableModel;
 
 public class LoginRegister {
 
-    // Model akun
     static class User {
         String username, namaLengkap, password, noTelepon, alamat, role;
 
@@ -30,9 +29,8 @@ public class LoginRegister {
         }
     }
 
-    // Data statis di memori (tanpa database)
     private static final List<User> daftarUser = new ArrayList<>();
-    private static int selectedRow = -1; // atribut kelas agar bisa dipakai di dalam lambda
+    private static int selectedRow = -1;
 
     private static User cariUser(String username) {
         for (User u : daftarUser) {
@@ -43,7 +41,6 @@ public class LoginRegister {
         return null;
     }
 
-    // Mengembalikan pesan error, atau null jika valid
     private static String validasi(String username, String nama, String pass, String pass2,
                                    String noTelp, String alamat, boolean passWajib) {
         if (!username.matches("^[A-Za-z]{3,50}$")) {
@@ -69,7 +66,6 @@ public class LoginRegister {
         return null;
     }
 
-    // Menaruh label di kiri dan input di kanan pada posisi y
     private static void tambah(JPanel p, String teks, int y, JComponent input) {
         JLabel label = new JLabel(teks);
         label.setBounds(100, y, 150, 25);
@@ -78,7 +74,6 @@ public class LoginRegister {
         p.add(input);
     }
 
-    // ==================== TAMPILAN ADMIN (TABEL + CRUD) ====================
     private static void tampilkanDashboard(User login, JFrame loginFrame) {
         JFrame frame = new JFrame("Data Akun - " + login.namaLengkap);
         frame.setSize(700, 600);
@@ -115,7 +110,6 @@ public class LoginRegister {
         btnUpdate.setEnabled(false);
         btnDelete.setEnabled(false);
 
-        // Tabel tidak bisa diedit langsung
         String[] kolom = {"Username", "Nama Lengkap", "No. WhatsApp", "Alamat", "Role"};
         DefaultTableModel model = new DefaultTableModel(kolom, 0) {
             @Override
@@ -138,7 +132,6 @@ public class LoginRegister {
         btnLogout.setBounds(540, 510, 110, 30);
         p.add(btnLogout);
 
-        // Isi ulang tabel dari daftarUser
         Runnable muatTabel = () -> {
             model.setRowCount(0);
             for (User u : daftarUser) {
@@ -146,7 +139,6 @@ public class LoginRegister {
             }
         };
 
-        // Kosongkan form dan kembalikan tombol ke keadaan awal
         Runnable resetForm = () -> {
             txtUser.setText("");
             txtNama.setText("");
@@ -184,7 +176,6 @@ public class LoginRegister {
             resetForm.run();
         });
 
-        // Edit: pindahkan data baris yang dipilih ke form
         btnEdit.addActionListener(e -> {
             selectedRow = tabel.getSelectedRow();
             if (selectedRow == -1) {
@@ -196,7 +187,7 @@ public class LoginRegister {
             txtTelp.setText(model.getValueAt(selectedRow, 2).toString());
             txtAlamat.setText(model.getValueAt(selectedRow, 3).toString());
             cmbRole.setSelectedItem(model.getValueAt(selectedRow, 4).toString());
-            txtPass.setText(""); // kosong = password tidak diubah
+            txtPass.setText(""); 
             txtUser.setEditable(false);
             btnCreate.setEnabled(false);
             btnUpdate.setEnabled(true);
@@ -265,7 +256,6 @@ public class LoginRegister {
         frame.setVisible(true);
     }
 
-    // ==================== TAMPILAN CUSTOMER (PROFIL SENDIRI) ====================
     private static void tampilkanProfil(User login, JFrame loginFrame) {
         JFrame frame = new JFrame("Profil Saya");
         frame.setSize(700, 520);
@@ -275,7 +265,7 @@ public class LoginRegister {
         frame.add(p);
 
         JTextField txtUser = new JTextField(login.username);
-        txtUser.setEditable(false); // username tidak boleh diubah
+        txtUser.setEditable(false); 
         JTextField txtNama = new JTextField(login.namaLengkap);
         JTextField txtTelp = new JTextField(login.noTelepon);
         JTextField txtAlamat = new JTextField(login.alamat);
@@ -325,9 +315,7 @@ public class LoginRegister {
         frame.setVisible(true);
     }
 
-    // ==================== MAIN: LOGIN & REGISTER ====================
     public static void main(String[] args) {
-        // Akun bawaan
         daftarUser.add(new User("admin", "Administrator Bengkel", "admin123", "081234567890", "Bengkel Sumber Lancar", "ADMIN"));
         daftarUser.add(new User("budi", "Budi Santoso", "budi12345", "081298765432", "Jl. Merdeka No. 10, Malang", "CUSTOMER"));
 
@@ -339,7 +327,6 @@ public class LoginRegister {
 
         JTabbedPane tabbedPane = new JTabbedPane();
 
-        // ----- Panel Login -----
         JPanel panelLogin = new JPanel(null);
         JTextField txtLoginUser = new JTextField();
         JPasswordField txtLoginPass = new JPasswordField();
@@ -349,7 +336,6 @@ public class LoginRegister {
         btnLogin.setBounds(260, 170, 150, 35);
         panelLogin.add(btnLogin);
 
-        // ----- Panel Register -----
         JPanel panelRegister = new JPanel(null);
         JTextField txtRegUser = new JTextField();
         JTextField txtRegNama = new JTextField();
@@ -371,7 +357,6 @@ public class LoginRegister {
         tabbedPane.addTab("Register", panelRegister);
         frame.add(tabbedPane);
 
-        // ----- Event Login -----
         btnLogin.addActionListener(e -> {
             String username = txtLoginUser.getText().trim();
             String password = new String(txtLoginPass.getPassword());
@@ -392,7 +377,6 @@ public class LoginRegister {
             }
         });
 
-        // ----- Event Register -----
         btnRegister.addActionListener(e -> {
             String username = txtRegUser.getText().trim();
             String pass = new String(txtRegPass.getPassword());
@@ -407,7 +391,6 @@ public class LoginRegister {
                 JOptionPane.showMessageDialog(frame, error);
                 return;
             }
-            // Pendaftaran selalu membuat role CUSTOMER
             daftarUser.add(new User(username, txtRegNama.getText().trim(), pass,
                 txtRegTelp.getText().trim(), alamat.isEmpty() ? "-" : alamat, "CUSTOMER"));
             JOptionPane.showMessageDialog(frame, "Akun berhasil dibuat. Silakan masuk!");

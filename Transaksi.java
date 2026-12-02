@@ -1,8 +1,8 @@
+import java.awt.*;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import java.awt.*;
 
-public class AplikasiTransaksiGUI extends JFrame {
+public class Transaksi extends JFrame {
 
     JTextField txtPihak = new JTextField();
     JTextField txtBarang = new JTextField();
@@ -16,7 +16,7 @@ public class AplikasiTransaksiGUI extends JFrame {
     DefaultTableModel model;
     JTable tabel;
 
-    public AplikasiTransaksiGUI() {
+    public Transaksi() {
         setTitle("Manajemen Transaksi - Sumber Lancar");
         setSize(700, 520);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -95,6 +95,6 @@ public class AplikasiTransaksiGUI extends JFrame {
     }
 
     public static void main(String[] args) {
-        new AplikasiTransaksiGUI();
+        new Transaksi();
     }
 }
