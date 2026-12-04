@@ -12,8 +12,10 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
+// Form untuk mengelola data stok barang (data disimpan di tabel, tanpa database)
 public class ManajemenStok extends JFrame {
 
+    // Komponen input pada form
     private final JTextField txtId = new JTextField();
     private final JTextField txtKode = new JTextField();
     private final JTextField txtNama = new JTextField();
@@ -22,11 +24,13 @@ public class ManajemenStok extends JFrame {
     private final JTextField txtHarga = new JTextField();
     private final JTextField txtStok = new JTextField();
 
+    // Tombol aksi
     private final JButton btnTambah = new JButton("Tambah");
     private final JButton btnEdit = new JButton("Edit");
     private final JButton btnUpdate = new JButton("Update");
     private final JButton btnStatus = new JButton("Nonaktifkan");
 
+    // Model tabel, isi sel tidak bisa diedit langsung
     private final DefaultTableModel model = new DefaultTableModel(
             new String[] { "ID", "Kode Barang", "Nama Barang", "Kategori", "Harga", "Stok", "Status" }, 0) {
         @Override
@@ -36,9 +40,12 @@ public class ManajemenStok extends JFrame {
     };
     private final JTable tabel = new JTable(model);
 
+    // Nomor ID otomatis untuk barang berikutnya
     private int idBerikutnya = 1;
+    // Baris yang sedang diedit, -1 berarti tidak ada
     private int barisDiedit = -1;
 
+    // Mengatur jendela, komponen, dan event
     public ManajemenStok() {
         setTitle("Manajemen Stok - Sumber Lancar");
         setSize(700, 520);
@@ -46,9 +53,11 @@ public class ManajemenStok extends JFrame {
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
+        // Layout null agar posisi komponen diatur manual dengan setBounds
         JPanel panel = new JPanel(null);
         add(panel);
 
+        // Input form: ID, Kode, Nama di kiri; Kategori, Harga, Stok di kanan
         txtId.setEditable(false);
         tambahInput(panel, "ID", 20, 20, txtId);
         tambahInput(panel, "Kode Barang", 20, 60, txtKode);
@@ -57,7 +66,7 @@ public class ManajemenStok extends JFrame {
         tambahInput(panel, "Harga", 355, 60, txtHarga);
         tambahInput(panel, "Stok", 355, 100, txtStok);
 
-        // Tombol Edit dan Update menempati posisi yang sama
+        // Posisi tombol (Edit dan Update menempati tempat yang sama)
         btnTambah.setBounds(20, 150, 205, 32);
         btnEdit.setBounds(240, 150, 205, 32);
         btnUpdate.setBounds(240, 150, 205, 32);
@@ -67,6 +76,7 @@ public class ManajemenStok extends JFrame {
         panel.add(btnUpdate);
         panel.add(btnStatus);
 
+        // Pengaturan tabel dan lebar tiap kolom
         tabel.setRowHeight(24);
         tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabel.getTableHeader().setReorderingAllowed(false);
@@ -79,13 +89,14 @@ public class ManajemenStok extends JFrame {
         scroll.setBounds(20, 198, 645, 262);
         panel.add(scroll);
 
+        // Aksi saat tombol diklik atau baris tabel dipilih
         btnTambah.addActionListener(e -> tambahBarang());
         btnEdit.addActionListener(e -> editBarang());
         btnUpdate.addActionListener(e -> updateBarang());
         btnStatus.addActionListener(e -> ubahStatus());
         tabel.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                // Pindah baris saat sedang edit = batalkan edit
+                // Pindah baris saat sedang edit akan membatalkan edit
                 if (barisDiedit != -1 && tabel.getSelectedRow() != barisDiedit && tabel.getSelectedRow() != -1) {
                     int barisBaru = tabel.getSelectedRow();
                     resetForm();
@@ -98,6 +109,7 @@ public class ManajemenStok extends JFrame {
         resetForm();
     }
 
+    // Menambahkan satu pasang label dan input ke panel
     private void tambahInput(JPanel panel, String teks, int x, int y, JComponent input) {
         JLabel label = new JLabel(teks);
         label.setBounds(x, y, 95, 28);
@@ -106,7 +118,7 @@ public class ManajemenStok extends JFrame {
         panel.add(input);
     }
 
-    // Mengembalikan data satu baris, atau null jika input tidak valid
+    // Membaca dan memvalidasi form, mengembalikan null jika tidak valid
     private Object[] bacaForm() {
         String kode = txtKode.getText().trim().toUpperCase();
         String nama = txtNama.getText().trim();
@@ -115,6 +127,7 @@ public class ManajemenStok extends JFrame {
             pesan("Kode Barang dan Nama Barang wajib diisi!");
             return null;
         }
+        // Kode Barang tidak boleh sama dengan barang lain
         for (int i = 0; i < model.getRowCount(); i++) {
             if (i != barisDiedit && model.getValueAt(i, 1).equals(kode)) {
                 pesan("Kode Barang sudah dipakai!");
@@ -122,6 +135,7 @@ public class ManajemenStok extends JFrame {
             }
         }
 
+        // Harga dan Stok harus angka bulat dan tidak negatif
         int harga;
         int stok;
         try {
@@ -140,6 +154,7 @@ public class ManajemenStok extends JFrame {
                 cmbKategori.getSelectedItem(), harga, stok, "Aktif" };
     }
 
+    // Menambahkan barang baru ke tabel
     private void tambahBarang() {
         Object[] data = bacaForm();
         if (data == null) {
@@ -150,6 +165,7 @@ public class ManajemenStok extends JFrame {
         resetForm();
     }
 
+    // Memindahkan data baris yang dipilih ke form
     private void editBarang() {
         int row = tabel.getSelectedRow();
         if (row == -1) {
@@ -169,18 +185,20 @@ public class ManajemenStok extends JFrame {
         btnUpdate.setVisible(true);
     }
 
+    // Menyimpan perubahan ke baris yang sedang diedit
     private void updateBarang() {
         Object[] data = bacaForm();
         if (data == null) {
             return;
         }
-        // Kolom 6 (Status) tidak ikut diubah, diatur lewat tombol Aktifkan/Nonaktifkan
+        // Kolom Status tidak ikut diubah, diatur lewat tombol Aktifkan/Nonaktifkan
         for (int kolom = 1; kolom <= 5; kolom++) {
             model.setValueAt(data[kolom], barisDiedit, kolom);
         }
         resetForm();
     }
 
+    // Mengganti status barang antara Aktif dan Nonaktif
     private void ubahStatus() {
         int row = tabel.getSelectedRow();
         if (row == -1) {
@@ -191,6 +209,7 @@ public class ManajemenStok extends JFrame {
         perbaruiTombolStatus();
     }
 
+    // Menyesuaikan teks tombol status dengan barang yang dipilih
     private void perbaruiTombolStatus() {
         int row = tabel.getSelectedRow();
         btnStatus.setEnabled(row != -1);
@@ -198,6 +217,7 @@ public class ManajemenStok extends JFrame {
         btnStatus.setText(nonaktif ? "Aktifkan" : "Nonaktifkan");
     }
 
+    // Mengosongkan form dan mengembalikan tombol ke keadaan awal
     private void resetForm() {
         barisDiedit = -1;
         txtId.setText(String.valueOf(idBerikutnya));
@@ -214,10 +234,12 @@ public class ManajemenStok extends JFrame {
         perbaruiTombolStatus();
     }
 
+    // Menampilkan kotak pesan
     private void pesan(String teks) {
         JOptionPane.showMessageDialog(this, teks);
     }
 
+    // Titik awal program
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new ManajemenStok().setVisible(true));
     }
