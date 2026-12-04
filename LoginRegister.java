@@ -1,47 +1,37 @@
 import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Function;
-
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JComponent;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JPasswordField;
-import javax.swing.JScrollPane;
-import javax.swing.JTabbedPane;
-import javax.swing.JTable;
-import javax.swing.JTextField;
+import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 
 public class LoginRegister {
 
+    // Ini cetakan buat akun. Tiap akun punya data-data ini
     static class User {
-        String username, namaLengkap, password, noTelepon, alamat, role;
+        String username, nama, password, telp, alamat, role;
 
-        User(String username, String namaLengkap, String password, String noTelepon, String alamat, String role) {
-            this.username = username.toLowerCase();
-            this.namaLengkap = namaLengkap;
+        User(String username, String nama, String password, String telp, String alamat, String role) {
+            this.username = username.toLowerCase(); // biar huruf besar/kecil dianggap sama
+            this.nama = nama;
             this.password = password;
-            this.noTelepon = noTelepon;
+            this.telp = telp;
             this.alamat = alamat;
             this.role = role;
         }
     }
 
-    private static final List<User> daftarUser = new ArrayList<>();
-    private static int selectedRow = -1;
+    // Tempat nyimpen semua akun. Belum pakai database, jadi hilang kalau program ditutup
+    static ArrayList<User> daftarUser = new ArrayList<>();
 
+    // Akun bawaan, biar bisa langsung dicoba login
     static {
         daftarUser.add(new User("admin", "Administrator Bengkel", "admin123", "081234567890", "Bengkel Sumber Lancar", "ADMIN"));
         daftarUser.add(new User("budi", "Budi Santoso", "budi12345", "081298765432", "Jl. Merdeka No. 10, Malang", "CUSTOMER"));
     }
 
-    private static User cariUser(String username) {
+    // Nyari akun berdasarkan username. Kalau nggak ketemu hasilnya null (kosong)
+    static User cariUser(String username) {
         for (User u : daftarUser) {
             if (u.username.equalsIgnoreCase(username)) {
                 return u;
@@ -50,158 +40,149 @@ public class LoginRegister {
         return null;
     }
 
-    private static String aturUsername(String s) {
-        if (s.isEmpty()) return "";
-        if (!s.matches("[A-Za-z]+")) return "Hanya huruf (tanpa angka, simbol, spasi)";
-        if (s.length() < 3) return "Minimal 3 karakter";
-        return "";
+    // ===== ATURAN CEK INPUT =====
+    // Kalau salah, balikin pesan error. Kalau aman, balikin teks kosong ""
+    // matches(...) itu buat ngecek pola. [A-Za-z] = huruf, \\d = angka, {3,50} = panjangnya 3 sampai 50
+
+    static String cekUsername(String s) {
+        return s.trim().matches("[A-Za-z]{3,50}") ? "" : "Username harus 3-50 huruf, tanpa spasi";
     }
 
-    private static String aturNama(String s) {
-        if (s.isEmpty()) return "";
-        if (!s.matches("[A-Za-z ]+")) return "Hanya huruf (tanpa angka dan simbol)";
-        if (s.trim().length() < 3) return "Minimal 3 karakter";
-        return "";
+    static String cekNama(String s) {
+        return s.trim().matches("[A-Za-z ]{3,100}") ? "" : "Nama harus 3-100 huruf";
     }
 
-    private static String aturPass(String s) {
-        return s.isEmpty() || s.length() >= 8 ? "" : "Minimal 8 karakter";
+    static String cekPassword(String s) {
+        return s.length() >= 8 ? "" : "Password minimal 8 karakter";
     }
 
-    private static String aturTelp(String s) {
-        String c = s.replaceAll("[\\s\\-().+]", "");
-        if (c.isEmpty()) return "";
-        if (!c.matches("\\d+")) return "Hanya angka";
-        String awal = c.substring(0, Math.min(2, c.length()));
-        if (!"08".startsWith(awal) && !"62".startsWith(awal)) return "Harus diawali 08 atau 62";
-        if (c.length() < 10) return "Minimal 10 digit";
-        if (c.length() > 15) return "Maksimal 15 digit";
-        return "";
+    static String cekTelp(String s) {
+        // Buang dulu spasi, strip, titik, kurung, dan tanda plus
+        String angka = s.replaceAll("[\\s\\-().+]", "");
+        return angka.matches("(08|62)\\d{8,13}") ? "" : "Awali 08/62, panjang 10-15 digit";
     }
 
-    private static String aturAlamat(String s) {
-        return s.length() > 500 ? "Maksimal 500 karakter" : "";
+    static String cekAlamat(String s) {
+        return s.length() <= 500 ? "" : "Alamat maksimal 500 karakter";
     }
 
-    private static String validasi(String username, String nama, String pass, String pass2,
-                                   String noTelp, String alamat, boolean passWajib) {
-        if (!username.matches("^[A-Za-z]{3,50}$")) {
-            return "Username hanya boleh huruf (tanpa simbol, angka, atau spasi), minimal 3 karakter!";
-        }
-        if (!nama.matches("^[A-Za-z ]{3,100}$") || nama.trim().length() < 3) {
-            return "Nama lengkap hanya boleh huruf (tanpa simbol atau angka), minimal 3 karakter!";
-        }
-        if (passWajib || !pass.isEmpty()) {
-            if (pass.length() < 8) {
-                return "Password minimal 8 karakter!";
-            }
-            if (!pass.equals(pass2)) {
-                return "Konfirmasi password tidak cocok!";
+    // Kalau ada pesan error, tampilkan popup lalu balikin true
+    static boolean adaError(JFrame frame, String... daftarPesan) {
+        for (String pesan : daftarPesan) {
+            if (!pesan.isEmpty()) {
+                JOptionPane.showMessageDialog(frame, pesan);
+                return true;
             }
         }
-        if (!noTelp.replaceAll("[\\s\\-().+]", "").matches("^(08|62)\\d{8,13}$")) {
-            return "Masukkan nomor WhatsApp yang valid, contoh: 081234567890!";
-        }
-        if (alamat.length() > 500) {
-            return "Alamat maksimal 500 karakter!";
-        }
-        return null;
+        return false;
     }
 
-    private static void tambah(JPanel p, String teks, int y, JComponent input, Function<String, String> aturan) {
+    // ===== BANTUAN BUAT TAMPILAN =====
+
+    // Bikin tulisan di kiri dan kotak isian di kanan. y = posisi dari atas
+    static void tambahInput(JPanel panel, String teks, int y, JComponent input) {
         JLabel label = new JLabel(teks);
-        label.setBounds(100, y, 150, 25);
-        p.add(label);
+        label.setBounds(100, y, 150, 25); // (x, y, lebar, tinggi)
+        panel.add(label);
         input.setBounds(260, y, 320, 25);
-        p.add(input);
-
-        JLabel pesan = new JLabel("");
-        pesan.setBounds(260, y + 26, 320, 15);
-        p.add(pesan);
-
-        if (aturan != null && input instanceof JTextField) {
-            JTextField field = (JTextField) input;
-            Runnable cek = () -> {
-                String isi = field instanceof JPasswordField
-                    ? new String(((JPasswordField) field).getPassword()) : field.getText();
-                pesan.setText(aturan.apply(isi));
-            };
-            field.getDocument().addDocumentListener(new DocumentListener() {
-                @Override
-                public void insertUpdate(DocumentEvent e) { cek.run(); }
-                @Override
-                public void removeUpdate(DocumentEvent e) { cek.run(); }
-                @Override
-                public void changedUpdate(DocumentEvent e) { cek.run(); }
-            });
-        }
+        panel.add(input);
     }
 
-    private static void tampilkanDashboard(User login) {
-        JFrame frame = new JFrame("Data Akun - " + login.namaLengkap);
-        frame.setSize(700, 600);
-        frame.setLocationRelativeTo(null);
+    // Sama kayak di atas, tapi ditambah catatan error yang muncul langsung pas ngetik
+    static void tambahInput(JPanel panel, String teks, int y, JTextField input, Function<String, String> aturan) {
+        tambahInput(panel, teks, y, input);
+
+        JLabel catatan = new JLabel();
+        catatan.setBounds(260, y + 26, 320, 15);
+        panel.add(catatan);
+
+        // "Pengintai": tiap isi kotak berubah, langsung dicek pakai aturannya
+        input.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { // pas ngetik
+                catatan.setText(aturan.apply(input.getText()));
+            }
+
+            public void removeUpdate(DocumentEvent e) { // pas hapus
+                // Kalau kotaknya kosong, catatannya ikut dikosongin
+                catatan.setText(input.getText().isEmpty() ? "" : aturan.apply(input.getText()));
+            }
+
+            public void changedUpdate(DocumentEvent e) { // wajib ditulis, tapi nggak dipakai
+            }
+        });
+    }
+
+    // Bikin tombol sekaligus naruh di panel
+    static JButton tambahTombol(JPanel panel, String teks, int x, int y) {
+        JButton tombol = new JButton(teks);
+        tombol.setBounds(x, y, 110, 30);
+        panel.add(tombol);
+        return tombol;
+    }
+
+    // Bikin jendela baru
+    static JFrame buatFrame(String judul, int tinggi) {
+        JFrame frame = new JFrame(judul);
+        frame.setSize(700, tinggi);
+        frame.setLocationRelativeTo(null); // muncul di tengah layar
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        JPanel p = new JPanel(null);
+        return frame;
+    }
+
+    // ===== HALAMAN ADMIN: bisa tambah, lihat, ubah, hapus akun =====
+    static void tampilkanDashboard(User login) {
+        JFrame frame = buatFrame("Data Akun - " + login.nama, 600);
+        JPanel p = new JPanel(null); // null = posisi komponen kita atur sendiri
         frame.add(p);
 
         JTextField txtUser = new JTextField();
         JTextField txtNama = new JTextField();
-        JPasswordField txtPass = new JPasswordField();
+        JPasswordField txtPass = new JPasswordField(); // ketikannya disamarkan
         JTextField txtTelp = new JTextField();
         JTextField txtAlamat = new JTextField();
-        JComboBox<String> cmbRole = new JComboBox<>(new String[] {"CUSTOMER", "ADMIN"});
-        tambah(p, "Username", 20, txtUser, LoginRegister::aturUsername);
-        tambah(p, "Nama Lengkap", 60, txtNama, LoginRegister::aturNama);
-        tambah(p, "Password", 100, txtPass, LoginRegister::aturPass);
-        tambah(p, "No. WhatsApp", 140, txtTelp, LoginRegister::aturTelp);
-        tambah(p, "Alamat", 180, txtAlamat, LoginRegister::aturAlamat);
-        tambah(p, "Role", 220, cmbRole, null);
+        JComboBox<String> cmbRole = new JComboBox<>(new String[] { "CUSTOMER", "ADMIN" });
 
-        JButton btnCreate = new JButton("Create");
-        btnCreate.setBounds(30, 270, 110, 30);
-        p.add(btnCreate);
-        JButton btnUpdate = new JButton("Update");
-        btnUpdate.setBounds(150, 270, 110, 30);
-        p.add(btnUpdate);
-        JButton btnDelete = new JButton("Delete");
-        btnDelete.setBounds(270, 270, 110, 30);
-        p.add(btnDelete);
-        JButton btnReset = new JButton("Reset");
-        btnReset.setBounds(390, 270, 110, 30);
-        p.add(btnReset);
+        tambahInput(p, "Username", 20, txtUser, LoginRegister::cekUsername);
+        tambahInput(p, "Nama Lengkap", 60, txtNama, LoginRegister::cekNama);
+        tambahInput(p, "Password", 100, txtPass, LoginRegister::cekPassword);
+        tambahInput(p, "No. WhatsApp", 140, txtTelp, LoginRegister::cekTelp);
+        tambahInput(p, "Alamat", 180, txtAlamat, LoginRegister::cekAlamat);
+        tambahInput(p, "Role", 220, cmbRole);
+
+        JButton btnCreate = tambahTombol(p, "Create", 30, 270);
+        JButton btnUpdate = tambahTombol(p, "Update", 150, 270);
+        JButton btnDelete = tambahTombol(p, "Delete", 270, 270);
+        JButton btnReset = tambahTombol(p, "Reset", 390, 270);
+        JButton btnEdit = tambahTombol(p, "Edit", 30, 510);
+        JButton btnView = tambahTombol(p, "View", 150, 510);
+        JButton btnLogout = tambahTombol(p, "Logout", 540, 510);
+
+        // Update dan Delete baru bisa dipencet setelah pencet Edit
         btnUpdate.setEnabled(false);
         btnDelete.setEnabled(false);
 
-        String[] kolom = {"Username", "Nama Lengkap", "No. WhatsApp", "Alamat", "Role"};
+        // model = isi datanya, tabel = tampilannya
+        String[] kolom = { "Username", "Nama Lengkap", "No. WhatsApp", "Alamat", "Role" };
         DefaultTableModel model = new DefaultTableModel(kolom, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
+            public boolean isCellEditable(int baris, int kol) {
+                return false; // tabel nggak bisa diketik langsung
             }
         };
         JTable tabel = new JTable(model);
-        JScrollPane scrollPane = new JScrollPane(tabel);
-        scrollPane.setBounds(30, 320, 620, 170);
-        p.add(scrollPane);
+        JScrollPane scroll = new JScrollPane(tabel); // biar bisa di-scroll
+        scroll.setBounds(30, 320, 620, 170);
+        p.add(scroll);
 
-        JButton btnEdit = new JButton("Edit");
-        btnEdit.setBounds(30, 510, 110, 30);
-        p.add(btnEdit);
-        JButton btnView = new JButton("View");
-        btnView.setBounds(150, 510, 110, 30);
-        p.add(btnView);
-        JButton btnLogout = new JButton("Logout");
-        btnLogout.setBounds(540, 510, 110, 30);
-        p.add(btnLogout);
-
+        // Runnable = kumpulan perintah yang disimpan, dijalankan pakai .run()
+        // Yang ini buat ngisi ulang tabel
         Runnable muatTabel = () -> {
-            model.setRowCount(0);
+            model.setRowCount(0); // kosongin dulu
             for (User u : daftarUser) {
-                model.addRow(new Object[] {u.username, u.namaLengkap, u.noTelepon, u.alamat, u.role});
+                model.addRow(new Object[] { u.username, u.nama, u.telp, u.alamat, u.role });
             }
         };
 
+        // Balikin form dan tombol ke kondisi awal
         Runnable resetForm = () -> {
             txtUser.setText("");
             txtNama.setText("");
@@ -210,7 +191,6 @@ public class LoginRegister {
             txtAlamat.setText("");
             cmbRole.setSelectedIndex(0);
             txtUser.setEditable(true);
-            selectedRow = -1;
             tabel.clearSelection();
             btnCreate.setEnabled(true);
             btnUpdate.setEnabled(false);
@@ -219,72 +199,70 @@ public class LoginRegister {
 
         muatTabel.run();
 
+        // addActionListener = "kalau tombol ini dipencet, lakukan ini"
         btnCreate.addActionListener(e -> {
-            String username = txtUser.getText().trim();
+            String username = txtUser.getText().trim(); // trim = buang spasi di ujung
             String pass = new String(txtPass.getPassword());
             String alamat = txtAlamat.getText().trim();
 
-            String error = validasi(username, txtNama.getText().trim(), pass, pass,
-                txtTelp.getText().trim(), alamat, true);
-            if (error == null && cariUser(username) != null) {
-                error = "Username sudah dipakai!";
+            if (adaError(frame, cekUsername(username), cekNama(txtNama.getText()), cekPassword(pass),
+                    cekTelp(txtTelp.getText()), cekAlamat(alamat))) {
+                return; // berhenti, nggak jadi disimpan
             }
-            if (error != null) {
-                JOptionPane.showMessageDialog(frame, error);
+            if (cariUser(username) != null) {
+                JOptionPane.showMessageDialog(frame, "Username sudah dipakai!");
                 return;
             }
             daftarUser.add(new User(username, txtNama.getText().trim(), pass, txtTelp.getText().trim(),
-                alamat.isEmpty() ? "-" : alamat, cmbRole.getSelectedItem().toString()));
+                    alamat.isEmpty() ? "-" : alamat, cmbRole.getSelectedItem().toString()));
             muatTabel.run();
             resetForm.run();
         });
 
+        // Edit: pindahin data dari tabel ke form
         btnEdit.addActionListener(e -> {
-            selectedRow = tabel.getSelectedRow();
-            if (selectedRow == -1) {
-                JOptionPane.showMessageDialog(frame, "Pilih baris di tabel terlebih dahulu!");
+            int baris = tabel.getSelectedRow(); // -1 artinya belum pilih apa-apa
+            if (baris == -1) {
+                JOptionPane.showMessageDialog(frame, "Pilih baris di tabel dulu!");
                 return;
             }
-            txtUser.setText(model.getValueAt(selectedRow, 0).toString());
-            txtNama.setText(model.getValueAt(selectedRow, 1).toString());
-            txtTelp.setText(model.getValueAt(selectedRow, 2).toString());
-            txtAlamat.setText(model.getValueAt(selectedRow, 3).toString());
-            cmbRole.setSelectedItem(model.getValueAt(selectedRow, 4).toString());
-            txtPass.setText("");
-            txtUser.setEditable(false);
+            User u = daftarUser.get(baris); // urutan tabel sama dengan urutan daftar
+            txtUser.setText(u.username);
+            txtNama.setText(u.nama);
+            txtPass.setText(""); // kosong = password nggak diganti
+            txtTelp.setText(u.telp);
+            txtAlamat.setText(u.alamat);
+            cmbRole.setSelectedItem(u.role);
+            txtUser.setEditable(false); // username nggak boleh diganti
             btnCreate.setEnabled(false);
             btnUpdate.setEnabled(true);
             btnDelete.setEnabled(true);
         });
 
         btnView.addActionListener(e -> {
-            int row = tabel.getSelectedRow();
-            if (row == -1) {
-                JOptionPane.showMessageDialog(frame, "Pilih baris di tabel terlebih dahulu!");
+            int baris = tabel.getSelectedRow();
+            if (baris == -1) {
+                JOptionPane.showMessageDialog(frame, "Pilih baris di tabel dulu!");
                 return;
             }
-            JOptionPane.showMessageDialog(frame,
-                "Username : " + model.getValueAt(row, 0) + "\n" +
-                "Nama     : " + model.getValueAt(row, 1) + "\n" +
-                "WhatsApp : " + model.getValueAt(row, 2) + "\n" +
-                "Alamat   : " + model.getValueAt(row, 3) + "\n" +
-                "Role     : " + model.getValueAt(row, 4),
-                "Detail Data", JOptionPane.INFORMATION_MESSAGE);
+            User u = daftarUser.get(baris);
+            JOptionPane.showMessageDialog(frame, "Username : " + u.username + "\nNama : " + u.nama
+                    + "\nWhatsApp : " + u.telp + "\nAlamat : " + u.alamat + "\nRole : " + u.role);
         });
 
         btnUpdate.addActionListener(e -> {
             String pass = new String(txtPass.getPassword());
             String alamat = txtAlamat.getText().trim();
+            // Password cuma dicek kalau diisi
+            String errorPass = pass.isEmpty() ? "" : cekPassword(pass);
 
-            String error = validasi(txtUser.getText().trim(), txtNama.getText().trim(), pass, pass,
-                txtTelp.getText().trim(), alamat, false);
-            if (error != null) {
-                JOptionPane.showMessageDialog(frame, error);
+            if (adaError(frame, cekNama(txtNama.getText()), errorPass,
+                    cekTelp(txtTelp.getText()), cekAlamat(alamat))) {
                 return;
             }
-            User u = cariUser(txtUser.getText().trim());
-            u.namaLengkap = txtNama.getText().trim();
-            u.noTelepon = txtTelp.getText().trim();
+            User u = cariUser(txtUser.getText());
+            u.nama = txtNama.getText().trim();
+            u.telp = txtTelp.getText().trim();
             u.alamat = alamat.isEmpty() ? "-" : alamat;
             u.role = cmbRole.getSelectedItem().toString();
             if (!pass.isEmpty()) {
@@ -295,73 +273,68 @@ public class LoginRegister {
         });
 
         btnDelete.addActionListener(e -> {
-            User u = cariUser(model.getValueAt(selectedRow, 0).toString());
+            User u = cariUser(txtUser.getText()); // akun yang lagi diedit
             if (u == login) {
-                JOptionPane.showMessageDialog(frame, "Akun yang sedang login tidak bisa dihapus!");
+                JOptionPane.showMessageDialog(frame, "Akun yang lagi login nggak bisa dihapus!");
                 return;
             }
-            if (JOptionPane.showConfirmDialog(frame, "Hapus akun '" + u.username + "'?",
-                    "Konfirmasi", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-                return;
+            int jawab = JOptionPane.showConfirmDialog(frame, "Hapus akun '" + u.username + "'?",
+                    "Konfirmasi", JOptionPane.YES_NO_OPTION);
+            if (jawab == JOptionPane.YES_OPTION) {
+                daftarUser.remove(u);
+                muatTabel.run();
+                resetForm.run();
             }
-            daftarUser.remove(u);
-            muatTabel.run();
-            resetForm.run();
         });
 
         btnReset.addActionListener(e -> resetForm.run());
 
         btnLogout.addActionListener(e -> {
-            frame.dispose();
-            tampilkan();
+            frame.dispose(); // tutup jendela ini
+            tampilkan(); // balik ke login
         });
 
         frame.setVisible(true);
     }
 
-    private static void tampilkanProfil(User login) {
-        JFrame frame = new JFrame("Profil Saya");
-        frame.setSize(700, 520);
-        frame.setLocationRelativeTo(null);
-        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+    // ===== HALAMAN CUSTOMER: cuma bisa ubah profil sendiri =====
+    static void tampilkanProfil(User login) {
+        JFrame frame = buatFrame("Profil Saya", 520);
         JPanel p = new JPanel(null);
         frame.add(p);
 
+        // Kotaknya langsung diisi data akun yang login
         JTextField txtUser = new JTextField(login.username);
         txtUser.setEditable(false);
-        JTextField txtNama = new JTextField(login.namaLengkap);
-        JTextField txtTelp = new JTextField(login.noTelepon);
+        JTextField txtNama = new JTextField(login.nama);
+        JTextField txtTelp = new JTextField(login.telp);
         JTextField txtAlamat = new JTextField(login.alamat);
         JPasswordField txtPass = new JPasswordField();
-        tambah(p, "Username", 40, txtUser, null);
-        tambah(p, "Nama Lengkap", 85, txtNama, LoginRegister::aturNama);
-        tambah(p, "No. WhatsApp", 130, txtTelp, LoginRegister::aturTelp);
-        tambah(p, "Alamat", 175, txtAlamat, LoginRegister::aturAlamat);
-        tambah(p, "Password Baru", 220, txtPass, LoginRegister::aturPass);
 
-        JLabel info = new JLabel("(Password baru dikosongkan jika tidak diubah)");
+        tambahInput(p, "Username", 40, txtUser);
+        tambahInput(p, "Nama Lengkap", 85, txtNama, LoginRegister::cekNama);
+        tambahInput(p, "No. WhatsApp", 130, txtTelp, LoginRegister::cekTelp);
+        tambahInput(p, "Alamat", 175, txtAlamat, LoginRegister::cekAlamat);
+        tambahInput(p, "Password Baru", 220, txtPass, LoginRegister::cekPassword);
+
+        JLabel info = new JLabel("(Kosongkan kalau password nggak mau diganti)");
         info.setBounds(260, 262, 320, 25);
         p.add(info);
 
-        JButton btnSimpan = new JButton("Simpan");
-        btnSimpan.setBounds(260, 305, 150, 35);
-        p.add(btnSimpan);
-        JButton btnLogout = new JButton("Logout");
-        btnLogout.setBounds(430, 305, 150, 35);
-        p.add(btnLogout);
+        JButton btnSimpan = tambahTombol(p, "Simpan", 260, 305);
+        JButton btnLogout = tambahTombol(p, "Logout", 390, 305);
 
         btnSimpan.addActionListener(e -> {
             String pass = new String(txtPass.getPassword());
             String alamat = txtAlamat.getText().trim();
+            String errorPass = pass.isEmpty() ? "" : cekPassword(pass);
 
-            String error = validasi(login.username, txtNama.getText().trim(), pass, pass,
-                txtTelp.getText().trim(), alamat, false);
-            if (error != null) {
-                JOptionPane.showMessageDialog(frame, error);
+            if (adaError(frame, cekNama(txtNama.getText()), errorPass,
+                    cekTelp(txtTelp.getText()), cekAlamat(alamat))) {
                 return;
             }
-            login.namaLengkap = txtNama.getText().trim();
-            login.noTelepon = txtTelp.getText().trim();
+            login.nama = txtNama.getText().trim();
+            login.telp = txtTelp.getText().trim();
             login.alamat = alamat.isEmpty() ? "-" : alamat;
             if (!pass.isEmpty()) {
                 login.password = pass;
@@ -378,95 +351,88 @@ public class LoginRegister {
         frame.setVisible(true);
     }
 
+    // ===== HALAMAN AWAL: LOGIN DAN REGISTER =====
+    // public biar bisa dipanggil dari file lain (misalnya menu utama)
     public static void tampilkan() {
-        JFrame frame = new JFrame();
-        frame.setSize(700, 520);
-        frame.setTitle("Login & Register");
-        frame.setLocationRelativeTo(null);
-        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        JFrame frame = buatFrame("Login & Register", 520);
+        JTabbedPane tab = new JTabbedPane(); // tampilan pakai tab
 
-        JTabbedPane tabbedPane = new JTabbedPane();
-
+        // --- Tab Login ---
         JPanel panelLogin = new JPanel(null);
         JTextField txtLoginUser = new JTextField();
         JPasswordField txtLoginPass = new JPasswordField();
-        tambah(panelLogin, "Username", 60, txtLoginUser, LoginRegister::aturUsername);
-        tambah(panelLogin, "Password", 110, txtLoginPass, LoginRegister::aturPass);
-        JButton btnLogin = new JButton("Login");
-        btnLogin.setBounds(260, 170, 150, 35);
-        panelLogin.add(btnLogin);
+        tambahInput(panelLogin, "Username", 60, txtLoginUser);
+        tambahInput(panelLogin, "Password", 110, txtLoginPass);
+        JButton btnLogin = tambahTombol(panelLogin, "Login", 260, 170);
 
+        // --- Tab Register ---
         JPanel panelRegister = new JPanel(null);
-        JTextField txtRegUser = new JTextField();
-        JTextField txtRegNama = new JTextField();
-        JPasswordField txtRegPass = new JPasswordField();
-        JPasswordField txtRegPass2 = new JPasswordField();
-        JTextField txtRegTelp = new JTextField();
-        JTextField txtRegAlamat = new JTextField();
-        tambah(panelRegister, "Username", 30, txtRegUser, LoginRegister::aturUsername);
-        tambah(panelRegister, "Nama Lengkap", 85, txtRegNama, LoginRegister::aturNama);
-        tambah(panelRegister, "Password", 140, txtRegPass, LoginRegister::aturPass);
-        tambah(panelRegister, "Ulangi Password", 195, txtRegPass2,
-            s -> s.isEmpty() || s.equals(new String(txtRegPass.getPassword())) ? "" : "Password tidak sama");
-        tambah(panelRegister, "No. WhatsApp", 250, txtRegTelp, LoginRegister::aturTelp);
-        tambah(panelRegister, "Alamat (opsional)", 305, txtRegAlamat, LoginRegister::aturAlamat);
-        JButton btnRegister = new JButton("Register");
-        btnRegister.setBounds(260, 370, 150, 35);
-        panelRegister.add(btnRegister);
+        JTextField txtUser = new JTextField();
+        JTextField txtNama = new JTextField();
+        JPasswordField txtPass = new JPasswordField();
+        JPasswordField txtPass2 = new JPasswordField();
+        JTextField txtTelp = new JTextField();
+        JTextField txtAlamat = new JTextField();
+        tambahInput(panelRegister, "Username", 30, txtUser, LoginRegister::cekUsername);
+        tambahInput(panelRegister, "Nama Lengkap", 85, txtNama, LoginRegister::cekNama);
+        tambahInput(panelRegister, "Password", 140, txtPass, LoginRegister::cekPassword);
+        tambahInput(panelRegister, "Ulangi Password", 195, txtPass2,
+                s -> s.equals(new String(txtPass.getPassword())) ? "" : "Password tidak sama");
+        tambahInput(panelRegister, "No. WhatsApp", 250, txtTelp, LoginRegister::cekTelp);
+        tambahInput(panelRegister, "Alamat (opsional)", 305, txtAlamat, LoginRegister::cekAlamat);
+        JButton btnRegister = tambahTombol(panelRegister, "Register", 260, 370);
 
-        tabbedPane.addTab("Login", panelLogin);
-        tabbedPane.addTab("Register", panelRegister);
-        frame.add(tabbedPane);
+        tab.addTab("Login", panelLogin);
+        tab.addTab("Register", panelRegister);
+        frame.add(tab);
 
         btnLogin.addActionListener(e -> {
-            String username = txtLoginUser.getText().trim();
-            String password = new String(txtLoginPass.getPassword());
-
-            User ditemukan = cariUser(username);
-            if (ditemukan == null || !ditemukan.password.equals(password)) {
+            User u = cariUser(txtLoginUser.getText().trim());
+            // Gagal kalau akunnya nggak ada ATAU passwordnya beda
+            if (u == null || !u.password.equals(new String(txtLoginPass.getPassword()))) {
                 JOptionPane.showMessageDialog(frame, "Username atau password salah!");
                 txtLoginPass.setText("");
                 return;
             }
             frame.dispose();
-            if (ditemukan.role.equals("ADMIN")) {
-                tampilkanDashboard(ditemukan);
+            // Halaman yang dibuka tergantung role-nya
+            if (u.role.equals("ADMIN")) {
+                tampilkanDashboard(u);
             } else {
-                tampilkanProfil(ditemukan);
+                tampilkanProfil(u);
             }
         });
 
         btnRegister.addActionListener(e -> {
-            String username = txtRegUser.getText().trim();
-            String pass = new String(txtRegPass.getPassword());
-            String alamat = txtRegAlamat.getText().trim();
+            String username = txtUser.getText().trim();
+            String pass = new String(txtPass.getPassword());
+            String alamat = txtAlamat.getText().trim();
+            String errorUlang = pass.equals(new String(txtPass2.getPassword())) ? "" : "Password tidak sama";
 
-            String error = validasi(username, txtRegNama.getText().trim(), pass,
-                new String(txtRegPass2.getPassword()), txtRegTelp.getText().trim(), alamat, true);
-            if (error == null && cariUser(username) != null) {
-                error = "Username sudah dipakai!";
-            }
-            if (error != null) {
-                JOptionPane.showMessageDialog(frame, error);
+            if (adaError(frame, cekUsername(username), cekNama(txtNama.getText()), cekPassword(pass),
+                    errorUlang, cekTelp(txtTelp.getText()), cekAlamat(alamat))) {
                 return;
             }
-            daftarUser.add(new User(username, txtRegNama.getText().trim(), pass,
-                txtRegTelp.getText().trim(), alamat.isEmpty() ? "-" : alamat, "CUSTOMER"));
-            JOptionPane.showMessageDialog(frame, "Akun berhasil dibuat. Silakan masuk!");
+            if (cariUser(username) != null) {
+                JOptionPane.showMessageDialog(frame, "Username sudah dipakai!");
+                return;
+            }
+            // Yang daftar sendiri otomatis jadi CUSTOMER
+            daftarUser.add(new User(username, txtNama.getText().trim(), pass, txtTelp.getText().trim(),
+                    alamat.isEmpty() ? "-" : alamat, "CUSTOMER"));
+            JOptionPane.showMessageDialog(frame, "Akun berhasil dibuat. Silakan login!");
 
-            txtRegUser.setText("");
-            txtRegNama.setText("");
-            txtRegPass.setText("");
-            txtRegPass2.setText("");
-            txtRegTelp.setText("");
-            txtRegAlamat.setText("");
+            for (JTextField kotak : new JTextField[] { txtUser, txtNama, txtPass, txtPass2, txtTelp, txtAlamat }) {
+                kotak.setText("");
+            }
             txtLoginUser.setText(username.toLowerCase());
-            tabbedPane.setSelectedIndex(0);
+            tab.setSelectedIndex(0); // pindah ke tab Login
         });
 
         frame.setVisible(true);
     }
 
+    // Program mulai jalan dari sini
     public static void main(String[] args) {
         tampilkan();
     }
