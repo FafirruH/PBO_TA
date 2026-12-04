@@ -1,5 +1,6 @@
 import java.awt.Color;
 import java.awt.Font;
+import java.sql.SQLException;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -43,7 +44,6 @@ public class ManajemenSupplier extends JFrame {
     };
     private final JTable tabel = new JTable(model);
 
-    private int idBerikutnya = 1;
     private int barisDiedit = -1;
 
     public ManajemenSupplier() {
@@ -51,7 +51,7 @@ public class ManajemenSupplier extends JFrame {
         setSize(700, 520);
         setResizable(false);
         setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         JPanel panel = new JPanel(null);
         add(panel);
@@ -78,6 +78,9 @@ public class ManajemenSupplier extends JFrame {
         for (int i = 0; i < lebar.length; i++) {
             tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
         }
+        tabel.getColumnModel().getColumn(0).setMinWidth(0);
+        tabel.getColumnModel().getColumn(0).setMaxWidth(0);
+        tabel.getColumnModel().getColumn(0).setPreferredWidth(0);
         JScrollPane scroll = new JScrollPane(tabel);
         scroll.setBounds(20, 257, 645, 208);
         panel.add(scroll);
@@ -97,6 +100,7 @@ public class ManajemenSupplier extends JFrame {
                 // Pindah baris saat sedang edit = batalkan edit
                 if (barisDiedit != -1 && row != -1 && row != barisDiedit) {
                     resetForm();
+                    muatData();
                     tabel.setRowSelectionInterval(row, row);
                 }
                 perbaruiTombolStatus();
@@ -178,9 +182,13 @@ public class ManajemenSupplier extends JFrame {
         if (!formValid()) {
             return;
         }
-        model.addRow(new Object[] { idBerikutnya++, txtNama.getText().trim(),
-                txtTelp.getText().trim(), txtAlamat.getText().trim(), "Aktif" });
-        resetForm();
+        try {
+            BengkelApp.createSupplier(txtNama.getText(), txtTelp.getText(), txtAlamat.getText());
+            muatData();
+            resetForm();
+        } catch (SQLException ex) {
+            tampilkanError("Gagal menyimpan supplier", ex);
+        }
     }
 
     private void edit() {
@@ -189,6 +197,7 @@ public class ManajemenSupplier extends JFrame {
             JOptionPane.showMessageDialog(this, "Pilih supplier di tabel terlebih dahulu!");
             return;
         }
+        row = tabel.convertRowIndexToModel(row);
         barisDiedit = row;
         txtId.setText(model.getValueAt(row, 0).toString());
         txtNama.setText(model.getValueAt(row, 1).toString());
@@ -200,13 +209,17 @@ public class ManajemenSupplier extends JFrame {
     }
 
     private void update() {
-        if (!formValid()) {
+        if (barisDiedit < 0 || !formValid()) {
             return;
         }
-        model.setValueAt(txtNama.getText().trim(), barisDiedit, 1);
-        model.setValueAt(txtTelp.getText().trim(), barisDiedit, 2);
-        model.setValueAt(txtAlamat.getText().trim(), barisDiedit, 3);
-        resetForm();
+        try {
+            int id = Integer.parseInt(model.getValueAt(barisDiedit, 0).toString());
+            BengkelApp.updateSupplier(id, txtNama.getText(), txtTelp.getText(), txtAlamat.getText());
+            muatData();
+            resetForm();
+        } catch (SQLException ex) {
+            tampilkanError("Gagal memperbarui supplier", ex);
+        }
     }
 
     private void ubahStatus() {
@@ -214,21 +227,31 @@ public class ManajemenSupplier extends JFrame {
         if (row == -1) {
             return;
         }
+        row = tabel.convertRowIndexToModel(row);
         boolean aktif = model.getValueAt(row, 4).equals("Aktif");
-        model.setValueAt(aktif ? "Non-Aktif" : "Aktif", row, 4);
-        perbaruiTombolStatus();
+        int id = Integer.parseInt(model.getValueAt(row, 0).toString());
+        try {
+            BengkelApp.setSupplierActive(id, !aktif);
+            muatData();
+            perbaruiTombolStatus();
+        } catch (SQLException ex) {
+            tampilkanError("Gagal mengubah status supplier", ex);
+        }
     }
 
     private void perbaruiTombolStatus() {
         int row = tabel.getSelectedRow();
         btnStatus.setEnabled(row != -1);
-        boolean nonaktif = row != -1 && model.getValueAt(row, 4).equals("Non-Aktif");
+        if (row != -1) {
+            row = tabel.convertRowIndexToModel(row);
+        }
+        boolean nonaktif = row != -1 && model.getValueAt(row, 4).equals("Nonaktif");
         btnStatus.setText(nonaktif ? "Aktifkan" : "Nonaktifkan");
     }
 
     private void resetForm() {
         barisDiedit = -1;
-        txtId.setText(String.valueOf(idBerikutnya));
+        txtId.setText("");
         txtNama.setText("");
         txtTelp.setText("");
         txtAlamat.setText("");
@@ -242,7 +265,23 @@ public class ManajemenSupplier extends JFrame {
         perbaruiTombolStatus();
     }
 
+    private void muatData() {
+        model.setRowCount(0);
+        try {
+            for (BengkelApp.Supplier supplier : BengkelApp.getSuppliers()) {
+                model.addRow(new Object[] { supplier.id, supplier.name, supplier.phone, supplier.address,
+                        supplier.active ? "Aktif" : "Nonaktif" });
+            }
+        } catch (SQLException ex) {
+            tampilkanError("Gagal memuat supplier", ex);
+        }
+    }
+
+    private void tampilkanError(String judul, SQLException error) {
+        JOptionPane.showMessageDialog(this, error.getMessage(), judul, JOptionPane.ERROR_MESSAGE);
+    }
+
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new ManajemenSupplier().setVisible(true));
+        SwingUtilities.invokeLater(LoginRegister::tampilkan);
     }
 }

@@ -3,6 +3,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.Color;
+import java.sql.SQLException;
 import java.util.function.Supplier;
 
 // Halaman buat ngatur stok barang
@@ -33,7 +34,6 @@ public class ManajemenStok extends JFrame {
     };
     JTable tabel = new JTable(model);
 
-    int idBerikutnya = 1; // nomor ID buat barang selanjutnya
     int barisDiedit = -1; // -1 artinya lagi nggak ngedit apa-apa
 
     public ManajemenStok() {
@@ -41,24 +41,25 @@ public class ManajemenStok extends JFrame {
         setSize(700, 520);
         setResizable(false); // ukuran jendela dikunci
         setLocationRelativeTo(null); // muncul di tengah layar
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         add(panel);
 
         // Kolom kiri
         txtId.setEditable(false); // ID otomatis, nggak boleh diketik
+        txtStok.setEditable(false);
+        txtStok.setToolTipText("Stok berubah melalui transaksi pembelian/penjualan.");
         tambahInput("ID", 20, 15, txtId);
         tambahInput("Kode Barang", 20, 65, txtKode);
         tambahInput("Nama Barang", 20, 115, txtNama);
         // Kolom kanan
         tambahInput("Kategori", 355, 15, cmbKategori);
         tambahInput("Harga", 355, 65, txtHarga);
-        tambahInput("Stok", 355, 115, txtStok);
+        tambahInput("Stok (otomatis)", 355, 115, txtStok);
 
         // Pasang "pengintai" biar dicek langsung pas ngetik
         liveCheck(txtKode, 65, 20, () -> cekKode());
         liveCheck(txtNama, 115, 20, () -> cekWajib(txtNama));
         liveCheck(txtHarga, 65, 355, () -> cekAngka(txtHarga));
-        liveCheck(txtStok, 115, 355, () -> cekAngka(txtStok));
 
         // Edit dan Update ditaruh di tempat yang sama, gantian munculnya
         tambahTombol(btnTambah, 20);
@@ -92,6 +93,7 @@ public class ManajemenStok extends JFrame {
         });
 
         resetForm();
+        muatData();
     }
 
     // Bikin tulisan + kotak isian. x = jarak dari kiri, y = jarak dari atas
@@ -160,8 +162,8 @@ public class ManajemenStok extends JFrame {
 
     // true kalau semua isian aman. Kalau nggak, munculin popup
     boolean formValid() {
-        String[] hasil = { cekKode(), cekWajib(txtNama), cekAngka(txtHarga), cekAngka(txtStok) };
-        String[] namaKotak = { "Kode Barang", "Nama Barang", "Harga", "Stok" };
+        String[] hasil = { cekKode(), cekWajib(txtNama), cekAngka(txtHarga) };
+        String[] namaKotak = { "Kode Barang", "Nama Barang", "Harga" };
         for (int i = 0; i < hasil.length; i++) {
             if (!hasil[i].isEmpty()) {
                 JOptionPane.showMessageDialog(this, namaKotak[i] + ": " + hasil[i]);
@@ -177,27 +179,29 @@ public class ManajemenStok extends JFrame {
         if (!formValid()) {
             return; // berhenti, nggak jadi disimpan
         }
-        // Bikin baris kosong dulu, baru diisi
-        model.addRow(new Object[] { idBerikutnya++, "", "", "", "", "", "Aktif" });
-        isiBaris(model.getRowCount() - 1);
-        resetForm();
+        try {
+            BengkelApp.createProduct(txtKode.getText(), txtNama.getText(),
+                    cmbKategori.getSelectedItem().toString(), Integer.parseInt(txtHarga.getText().trim()));
+            muatData();
+            resetForm();
+        } catch (SQLException ex) {
+            tampilkanError("Gagal menyimpan barang", ex);
+        }
     }
 
     void updateBarang() {
-        if (!formValid()) {
+        if (barisDiedit < 0 || !formValid()) {
             return;
         }
-        isiBaris(barisDiedit);
-        resetForm();
-    }
-
-    // Pindahin isi form ke tabel (kolom 1 sampai 5)
-    void isiBaris(int baris) {
-        model.setValueAt(txtKode.getText().trim().toUpperCase(), baris, 1);
-        model.setValueAt(txtNama.getText().trim(), baris, 2);
-        model.setValueAt(cmbKategori.getSelectedItem(), baris, 3);
-        model.setValueAt(txtHarga.getText().trim(), baris, 4);
-        model.setValueAt(txtStok.getText().trim(), baris, 5);
+        try {
+            int id = Integer.parseInt(txtId.getText());
+            BengkelApp.updateProduct(id, txtKode.getText(), txtNama.getText(),
+                    cmbKategori.getSelectedItem().toString(), Integer.parseInt(txtHarga.getText().trim()));
+            muatData();
+            resetForm();
+        } catch (SQLException ex) {
+            tampilkanError("Gagal memperbarui barang", ex);
+        }
     }
 
     // Kebalikannya: pindahin isi tabel ke form
@@ -207,6 +211,7 @@ public class ManajemenStok extends JFrame {
             JOptionPane.showMessageDialog(this, "Pilih barang di tabel dulu!");
             return;
         }
+        baris = tabel.convertRowIndexToModel(baris);
         barisDiedit = baris; // harus diisi duluan, biar kodenya sendiri nggak dianggap kembar
         txtId.setText(model.getValueAt(baris, 0).toString());
         txtKode.setText(model.getValueAt(baris, 1).toString());
@@ -223,14 +228,27 @@ public class ManajemenStok extends JFrame {
     // Aktif jadi Nonaktif, Nonaktif jadi Aktif
     void ubahStatus() {
         int baris = tabel.getSelectedRow();
+        if (baris == -1) {
+            return;
+        }
+        baris = tabel.convertRowIndexToModel(baris);
         boolean aktif = model.getValueAt(baris, 6).equals("Aktif");
-        model.setValueAt(aktif ? "Nonaktif" : "Aktif", baris, 6); // syarat ? kalauBenar : kalauSalah
-        aturTombolStatus();
+        int id = Integer.parseInt(model.getValueAt(baris, 0).toString());
+        try {
+            BengkelApp.setProductActive(id, !aktif);
+            muatData();
+            aturTombolStatus();
+        } catch (SQLException ex) {
+            tampilkanError("Gagal mengubah status barang", ex);
+        }
     }
 
     // Tulisan tombol ngikutin status barang yang dipilih
     void aturTombolStatus() {
         int baris = tabel.getSelectedRow();
+        if (baris != -1) {
+            baris = tabel.convertRowIndexToModel(baris);
+        }
         btnStatus.setEnabled(baris != -1); // mati kalau belum pilih barang
         boolean nonaktif = baris != -1 && model.getValueAt(baris, 6).equals("Nonaktif");
         btnStatus.setText(nonaktif ? "Aktifkan" : "Nonaktifkan");
@@ -239,10 +257,11 @@ public class ManajemenStok extends JFrame {
     // Balikin semuanya ke kondisi awal
     void resetForm() {
         barisDiedit = -1;
-        txtId.setText(String.valueOf(idBerikutnya));
-        for (JTextField kotak : new JTextField[] { txtKode, txtNama, txtHarga, txtStok }) {
+        txtId.setText("");
+        for (JTextField kotak : new JTextField[] { txtKode, txtNama, txtHarga }) {
             kotak.setText("");
         }
+        txtStok.setText("");
         cmbKategori.setSelectedIndex(0);
         btnTambah.setEnabled(true);
         btnEdit.setVisible(true);
@@ -251,8 +270,24 @@ public class ManajemenStok extends JFrame {
         aturTombolStatus();
     }
 
+    void muatData() {
+        model.setRowCount(0);
+        try {
+            for (BengkelApp.Product product : BengkelApp.getProducts()) {
+                model.addRow(new Object[] { product.id, product.code, product.name, product.category,
+                        product.price, product.stock, product.active ? "Aktif" : "Nonaktif" });
+            }
+        } catch (SQLException ex) {
+            tampilkanError("Gagal memuat barang", ex);
+        }
+    }
+
+    void tampilkanError(String judul, SQLException error) {
+        JOptionPane.showMessageDialog(this, error.getMessage(), judul, JOptionPane.ERROR_MESSAGE);
+    }
+
     // Program mulai jalan dari sini
     public static void main(String[] args) {
-        new ManajemenStok().setVisible(true);
+        javax.swing.SwingUtilities.invokeLater(LoginRegister::tampilkan);
     }
 }
