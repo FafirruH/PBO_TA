@@ -1,9 +1,14 @@
 import java.awt.*;
-import java.awt.event.*;
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 
 public class Transaksi extends JFrame {
+
+    private static final Color WARNA_NORMAL = new Color(110, 110, 110);
+    private static final Color WARNA_ERROR = new Color(200, 30, 30);
+    private static final Color WARNA_VALID = new Color(25, 135, 84);
 
     JComboBox<String> txtPihak = new JComboBox<>(
         new String[]{"", "A", "B", "C", "D"}
@@ -11,6 +16,9 @@ public class Transaksi extends JFrame {
     JTextField txtBarang = new JTextField();
     JTextField txtJumlah = new JTextField();
     JTextField txtHarga = new JTextField();
+    private final JLabel noteBarang = new JLabel("Wajib diisi");
+    private final JLabel noteJumlah = new JLabel("Angka bulat lebih dari 0");
+    private final JLabel noteHarga = new JLabel("Angka bulat minimal 0");
 
     JComboBox<String> cmbTipe = new JComboBox<>(
         new String[]{"Penjualan (OUT)", "Pembelian (IN)"}
@@ -18,6 +26,34 @@ public class Transaksi extends JFrame {
 
     DefaultTableModel model;
     JTable tabel;
+
+    private static void pasangLiveCheck(JTextField field, Runnable aksi) {
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                aksi.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                aksi.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                aksi.run();
+            }
+        });
+    }
+
+    private JPanel buatInputDenganNote(JTextField field, JLabel note) {
+        JPanel inputPanel = new JPanel(new BorderLayout(0, 2));
+        note.setFont(note.getFont().deriveFont(Font.ITALIC, 11f));
+        note.setForeground(WARNA_NORMAL);
+        inputPanel.add(field, BorderLayout.CENTER);
+        inputPanel.add(note, BorderLayout.SOUTH);
+        return inputPanel;
+    }
 
     public Transaksi() {
         setTitle("Manajemen Transaksi - Sumber Lancar");
@@ -35,13 +71,13 @@ public class Transaksi extends JFrame {
         panel.add(txtPihak);
 
         panel.add(new JLabel("Nama Barang"));
-        panel.add(txtBarang);
+        panel.add(buatInputDenganNote(txtBarang, noteBarang));
 
         panel.add(new JLabel("Jumlah"));
-        panel.add(txtJumlah);
+        panel.add(buatInputDenganNote(txtJumlah, noteJumlah));
 
         panel.add(new JLabel("Harga Satuan"));
-        panel.add(txtHarga);
+        panel.add(buatInputDenganNote(txtHarga, noteHarga));
 
         JButton btnTambah = new JButton("Buat Transaksi");
         JButton btnClear = new JButton("Clear");
@@ -49,15 +85,10 @@ public class Transaksi extends JFrame {
         panel.add(btnTambah);
         panel.add(btnClear);
 
-        setupFieldReset(txtBarang);
-        setupFieldReset(txtJumlah);
-        setupFieldReset(txtHarga);
-
-        txtPihak.addActionListener(e -> {
-            if (txtPihak.getSelectedIndex() != 0) {
-                txtPihak.setBorder(UIManager.getBorder("ComboBox.border"));
-            }
-        });
+        pasangLiveCheck(txtBarang, this::cekBarang);
+        pasangLiveCheck(txtJumlah, this::cekJumlah);
+        pasangLiveCheck(txtHarga, this::cekHarga);
+        txtPihak.addActionListener(e -> cekPihak(true));
 
         model = new DefaultTableModel(
             new String[]{"Tipe", "Pihak", "Barang", "Jumlah", "Harga", "Total"}, 0
@@ -73,60 +104,19 @@ public class Transaksi extends JFrame {
 
             String tipe = cmbTipe.getSelectedItem().toString();
             String pihak = txtPihak.getSelectedItem().toString();
-            String barang = isErrorState(txtBarang) ? "" : txtBarang.getText().trim();
-            String strJumlah = isErrorState(txtJumlah) ? "" : txtJumlah.getText().trim();
-            String strHarga = isErrorState(txtHarga) ? "" : txtHarga.getText().trim();
-
-            int jumlah = 0;
-            int harga = 0;
-
-            if (txtPihak.getSelectedIndex() == 0) {
-                txtPihak.setBorder(BorderFactory.createLineBorder(Color.RED, 2));
-                valid = false;
-            }
-
-            if (barang.isEmpty()) {
-                setFieldError(txtBarang, "Nama barang wajib diisi!");
-                valid = false;
-            }
-
-            if (strJumlah.isEmpty()) {
-                setFieldError(txtJumlah, "Jumlah wajib diisi!");
-                valid = false;
-            } else {
-                try {
-                    jumlah = Integer.parseInt(strJumlah);
-                    if (jumlah <= 0) {
-                        setFieldError(txtJumlah, "Tolong kalau masukiin angka dipikir dlu");
-                        valid = false;
-                    }
-                } catch (NumberFormatException ex) {
-                    setFieldError(txtJumlah, "Harus berupa angka!");
-                    valid = false;
-                }
-            }
-
-            if (strHarga.isEmpty()) {
-                setFieldError(txtHarga, "Harga wajib diisi!");
-                valid = false;
-            } else {
-                try {
-                    harga = Integer.parseInt(strHarga);
-                    if (harga < 0) {
-                        setFieldError(txtHarga, "Gagboleh utang mas");
-                        valid = false;
-                    }
-                } catch (NumberFormatException ex) {
-                    setFieldError(txtHarga, "Harus berupa angka!");
-                    valid = false;
-                }
-            }
+            String barang = txtBarang.getText().trim();
+            valid &= cekPihak(true);
+            valid &= cekBarang(true);
+            valid &= cekJumlah(true);
+            valid &= cekHarga(true);
 
             if (!valid) {
                 return;
             }
 
-            int total = jumlah * harga;
+            int jumlah = Integer.parseInt(txtJumlah.getText().trim());
+            int harga = Integer.parseInt(txtHarga.getText().trim());
+            long total = (long) jumlah * harga;
 
             model.addRow(new Object[]{
                 tipe, pihak, barang, jumlah, harga, total
@@ -140,42 +130,96 @@ public class Transaksi extends JFrame {
         setVisible(true);
     }
 
-    void setFieldError(JTextField field, String pesan) {
-        field.setText(pesan);
-        field.setForeground(Color.RED);
-        field.setBorder(BorderFactory.createLineBorder(Color.RED));
+    private boolean cekPihak(boolean tampilkanError) {
+        boolean valid = txtPihak.getSelectedIndex() != 0;
+        if (valid) {
+            txtPihak.setBorder(BorderFactory.createLineBorder(WARNA_VALID));
+        } else if (tampilkanError) {
+            txtPihak.setBorder(BorderFactory.createLineBorder(WARNA_ERROR, 2));
+        } else {
+            txtPihak.setBorder(UIManager.getBorder("ComboBox.border"));
+        }
+        return valid;
     }
 
-    boolean isErrorState(JTextField field) {
-        return field.getForeground().equals(Color.RED);
+    private boolean cekBarang() {
+        return cekBarang(false);
     }
 
-    void resetFieldStyle(JTextField field) {
-        if (isErrorState(field)) {
-            field.setText("");
-            field.setForeground(Color.BLACK);
-            field.setBorder(UIManager.getBorder("TextField.border"));
+    private boolean cekBarang(boolean tampilkanError) {
+        String barang = txtBarang.getText().trim();
+        boolean valid = !barang.isEmpty();
+        aturFeedback(txtBarang, noteBarang, barang.isEmpty() && !tampilkanError, valid,
+                "Wajib diisi", "Nama barang wajib diisi", "✓ Nama barang valid");
+        return valid;
+    }
+
+    private boolean cekJumlah() {
+        return cekJumlah(false);
+    }
+
+    private boolean cekJumlah(boolean tampilkanError) {
+        String jumlah = txtJumlah.getText().trim();
+        if (jumlah.isEmpty()) {
+            aturFeedback(txtJumlah, noteJumlah, !tampilkanError, false,
+                    "Angka bulat lebih dari 0", "Jumlah wajib diisi", "");
+            return false;
+        }
+        try {
+            boolean valid = Integer.parseInt(jumlah) > 0;
+            aturFeedback(txtJumlah, noteJumlah, false, valid,
+                    "", valid ? "" : "Jumlah harus lebih dari 0",
+                    "✓ Jumlah valid");
+            return valid;
+        } catch (NumberFormatException ex) {
+            aturFeedback(txtJumlah, noteJumlah, false, false,
+                    "", "Harus berupa angka bulat lebih dari 0", "");
+            return false;
         }
     }
 
-    void setupFieldReset(JTextField field) {
-        field.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent e) {
-                resetFieldStyle(field);
-            }
-        });
+    private boolean cekHarga() {
+        return cekHarga(false);
+    }
+
+    private boolean cekHarga(boolean tampilkanError) {
+        String harga = txtHarga.getText().trim();
+        if (harga.isEmpty()) {
+            aturFeedback(txtHarga, noteHarga, !tampilkanError, false,
+                    "Angka bulat minimal 0", "Harga wajib diisi", "");
+            return false;
+        }
+        try {
+            boolean valid = Integer.parseInt(harga) >= 0;
+            aturFeedback(txtHarga, noteHarga, false, valid,
+                    "", valid ? "" : "Harga tidak boleh negatif", "✓ Harga valid");
+            return valid;
+        } catch (NumberFormatException ex) {
+            aturFeedback(txtHarga, noteHarga, false, false,
+                    "", "Harus berupa angka bulat minimal 0", "");
+            return false;
+        }
+    }
+
+    private void aturFeedback(JTextField field, JLabel note, boolean kosong,
+            boolean valid, String petunjuk, String salah, String benar) {
+        note.setText(kosong ? petunjuk : valid ? benar : "* " + salah);
+        note.setForeground(kosong ? WARNA_NORMAL : valid ? WARNA_VALID : WARNA_ERROR);
+        field.setBorder(kosong
+                ? UIManager.getBorder("TextField.border")
+                : BorderFactory.createLineBorder(valid ? WARNA_VALID : WARNA_ERROR));
     }
 
     void clearForm() {
         txtPihak.setSelectedIndex(0);
         txtPihak.setBorder(UIManager.getBorder("ComboBox.border"));
 
-        for (JTextField f : new JTextField[]{txtBarang, txtJumlah, txtHarga}) {
-            f.setText("");
-            f.setForeground(Color.BLACK);
-            f.setBorder(UIManager.getBorder("TextField.border"));
-        }
+        txtBarang.setText("");
+        txtJumlah.setText("");
+        txtHarga.setText("");
+        cekBarang();
+        cekJumlah();
+        cekHarga();
     }
 
     public static void main(String[] args) {
