@@ -137,13 +137,18 @@ public class ManajemenStok extends JFrame {
     // Kalau salah, balikin pesan error. Kalau aman, balikin teks kosong ""
 
     String cekWajib(JTextField kotak) {
-        return kotak.getText().trim().isEmpty() ? "Wajib diisi" : "";
+        String value = kotak.getText().trim();
+        return value.isEmpty() ? "Wajib diisi"
+                : value.length() > 100 ? "Maksimal 100 karakter" : "";
     }
 
     String cekKode() {
         String kode = txtKode.getText().trim();
         if (kode.isEmpty()) {
             return "Wajib diisi";
+        }
+        if (kode.length() > 30) {
+            return "Maksimal 30 karakter";
         }
         // Cek satu-satu, ada kode yang kembar nggak
         for (int i = 0; i < model.getRowCount(); i++) {

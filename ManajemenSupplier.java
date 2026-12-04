@@ -144,21 +144,28 @@ public class ManajemenSupplier extends JFrame {
 
     private boolean cekNama() {
         String nama = txtNama.getText().trim();
-        return tampilkanNote(noteNama, nama, nama.length() >= 3,
-                "Minimal 3 karakter", "* Nama Supplier minimal 3 karakter", "✓ Nama valid");
+        return tampilkanNote(noteNama, nama, nama.length() >= 3 && nama.length() <= 100,
+                "Minimal 3, maksimal 100 karakter",
+                "* Nama Supplier harus 3-100 karakter",
+                "✓ Nama valid");
     }
 
     private boolean cekTelp() {
         String telp = txtTelp.getText().trim();
-        return tampilkanNote(noteTelp, telp, telp.matches("[0-9]{11,13}"),
-                "Harus 11 - 13 digit angka", "* Tidak sesuai! Harus 11 - 13 digit angka tanpa spasi/simbol",
+        String normalized = telp.replaceAll("[\\s\\-().+]", "");
+        boolean valid = normalized.matches("(08|62)[0-9]{8,13}") && telp.length() <= 20;
+        return tampilkanNote(noteTelp, telp, valid,
+                "Awali 08/62, panjang 10-15 digit",
+                "* Tidak sesuai! Harus diawali 08/62 dan terdiri dari 10-15 digit",
                 "✓ No Telp valid");
     }
 
     private boolean cekAlamat() {
         String alamat = txtAlamat.getText().trim();
-        return tampilkanNote(noteAlamat, alamat, !alamat.isEmpty(),
-                "Wajib diisi", "* Alamat wajib diisi", "✓ Alamat terisi");
+        return tampilkanNote(noteAlamat, alamat, !alamat.isEmpty() && alamat.length() <= 500,
+                "Wajib diisi, maksimal 500 karakter",
+                alamat.isEmpty() ? "* Alamat wajib diisi" : "* Alamat maksimal 500 karakter",
+                "✓ Alamat terisi");
     }
 
     // Abu-abu jika kosong, merah jika salah, hijau jika benar

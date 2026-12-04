@@ -1,3 +1,5 @@
+import java.awt.Color;
+import java.awt.Font;
 import java.sql.SQLException;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -8,8 +10,14 @@ import javax.swing.JPasswordField;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 public class LoginRegister {
+
+    private static final Color WARNA_PETUNJUK = new Color(110, 110, 110);
+    private static final Color WARNA_ERROR = new Color(200, 30, 30);
+    private static final Color WARNA_VALID = new Color(25, 135, 84);
 
     private static String cekUsername(String value) {
         return value.trim().matches("[A-Za-z]{3,50}") ? "" : "Username harus 3-50 huruf, tanpa spasi";
@@ -25,7 +33,8 @@ public class LoginRegister {
 
     private static String cekTelp(String value) {
         String angka = value.replaceAll("[\\s\\-().+]", "");
-        return angka.matches("(08|62)\\d{8,13}") ? "" : "Awali 08/62, panjang 10-15 digit";
+        return angka.matches("(08|62)\\d{8,13}") && value.trim().length() <= 20
+                ? "" : "Awali 08/62, panjang 10-15 digit";
     }
 
     private static String cekAlamat(String value) {
@@ -48,6 +57,39 @@ public class LoginRegister {
         panel.add(label);
         input.setBounds(260, y, 320, 25);
         panel.add(input);
+    }
+
+    private static JLabel tambahCatatan(JPanel panel, int y) {
+        JLabel note = new JLabel();
+        note.setFont(new Font("SansSerif", Font.ITALIC, 11));
+        note.setBounds(260, y + 26, 380, 16);
+        panel.add(note);
+        return note;
+    }
+
+    private static void pasangLiveCheck(JTextField field, Runnable aksi) {
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent event) {
+                aksi.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent event) {
+                aksi.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent event) {
+                aksi.run();
+            }
+        });
+    }
+
+    private static void aturCatatan(JLabel note, boolean kosong, boolean valid,
+            String petunjuk, String salah, String benar) {
+        note.setText(kosong ? petunjuk : valid ? benar : "* " + salah);
+        note.setForeground(kosong ? WARNA_PETUNJUK : valid ? WARNA_VALID : WARNA_ERROR);
     }
 
     private static JButton tambahTombol(JPanel panel, String text, int x, int y) {
@@ -137,16 +179,56 @@ public class LoginRegister {
         tambahInput(registerPanel, "Ulangi Password", 195, txtPass2);
         tambahInput(registerPanel, "No. WhatsApp", 250, txtTelp);
         tambahInput(registerPanel, "Alamat (opsional)", 305, txtAlamat);
+        JLabel noteUsername = tambahCatatan(registerPanel, 30);
+        JLabel noteNama = tambahCatatan(registerPanel, 85);
+        JLabel notePassword = tambahCatatan(registerPanel, 140);
+        JLabel notePassword2 = tambahCatatan(registerPanel, 195);
+        JLabel noteTelp = tambahCatatan(registerPanel, 250);
+        JLabel noteAlamat = tambahCatatan(registerPanel, 305);
         JButton daftar = tambahTombol(registerPanel, "Register", 260, 370);
+
+        Runnable updateRegisterFeedback = () -> {
+            String username = txtUser.getText().trim();
+            String name = txtNama.getText().trim();
+            String password = new String(txtPass.getPassword());
+            String password2 = new String(txtPass2.getPassword());
+            String phone = txtTelp.getText().trim();
+            String address = txtAlamat.getText().trim();
+
+            aturCatatan(noteUsername, username.isEmpty(), cekUsername(username).isEmpty(),
+                    "3-50 huruf, tanpa spasi", "Username harus 3-50 huruf, tanpa spasi", "✓ Username valid");
+            aturCatatan(noteNama, name.isEmpty(), cekNama(name).isEmpty(),
+                    "3-100 huruf", "Nama harus 3-100 huruf", "✓ Nama valid");
+            aturCatatan(notePassword, password.isEmpty(), cekPassword(password).isEmpty(),
+                    "Minimal 8 karakter", "Password minimal 8 karakter", "✓ Password valid");
+            boolean passwordMatch = !password2.isEmpty() && password.equals(password2);
+            aturCatatan(notePassword2, password2.isEmpty(), passwordMatch,
+                    "Ulangi password", "Password tidak sama", "✓ Password sama");
+            aturCatatan(noteTelp, phone.isEmpty(), cekTelp(phone).isEmpty(),
+                    "Awali 08/62, panjang 10-15 digit", "Nomor harus diawali 08/62 dan terdiri dari 10-15 digit",
+                    "✓ Nomor valid");
+            aturCatatan(noteAlamat, address.isEmpty(), cekAlamat(address).isEmpty(),
+                    "Opsional, maksimal 500 karakter", "Alamat maksimal 500 karakter", "✓ Alamat valid");
+        };
+        for (JTextField field : new JTextField[] { txtUser, txtNama, txtPass, txtPass2, txtTelp, txtAlamat }) {
+            pasangLiveCheck(field, updateRegisterFeedback);
+        }
+        updateRegisterFeedback.run();
 
         tabs.addTab("Login", loginPanel);
         tabs.addTab("Register", registerPanel);
         frame.add(tabs);
 
         login.addActionListener(event -> {
+            String username = txtLoginUser.getText().trim();
+            String password = new String(txtLoginPass.getPassword());
+            if (username.isEmpty() || password.isEmpty()) {
+                JOptionPane.showMessageDialog(frame, "Username dan password wajib diisi.");
+                return;
+            }
             try {
                 BengkelApp.User user = BengkelApp.authenticate(
-                        txtLoginUser.getText(), new String(txtLoginPass.getPassword()));
+                        username, password);
                 if (user == null) {
                     JOptionPane.showMessageDialog(frame, "Username atau password salah, atau akun tidak aktif.");
                     txtLoginPass.setText("");

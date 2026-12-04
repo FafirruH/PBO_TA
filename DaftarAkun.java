@@ -117,20 +117,22 @@ public class DaftarAkun extends JFrame {
         String username = txtUsername.getText().trim();
         String name = txtNama.getText().trim();
         String phone = txtTelepon.getText().trim();
+        String address = txtAlamat.getText().trim();
         String password = new String(txtPassword.getPassword());
         if (creating && !username.matches("[A-Za-z]{3,50}")) {
             JOptionPane.showMessageDialog(this, "Username harus 3-50 huruf tanpa spasi.");
             return false;
         }
-        if (name.length() < 3 || name.length() > 100) {
-            JOptionPane.showMessageDialog(this, "Nama harus 3-100 karakter.");
+        if (!name.matches("[A-Za-z ]{3,100}")) {
+            JOptionPane.showMessageDialog(this, "Nama harus 3-100 huruf dan boleh memakai spasi.");
             return false;
         }
-        if (!phone.matches("(08|62)[0-9]{8,13}")) {
+        String normalizedPhone = phone.replaceAll("[\\s\\-().+]", "");
+        if (!normalizedPhone.matches("(08|62)[0-9]{8,13}") || phone.length() > 20) {
             JOptionPane.showMessageDialog(this, "No. telepon harus diawali 08/62 dan terdiri dari 10-15 digit.");
             return false;
         }
-        if (txtAlamat.getText().length() > 500) {
+        if (address.length() > 500) {
             JOptionPane.showMessageDialog(this, "Alamat maksimal 500 karakter.");
             return false;
         }

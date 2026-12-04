@@ -37,11 +37,6 @@ public final class BengkelApp {
             this.role = role;
             this.active = active;
         }
-
-        @Override
-        public String toString() {
-            return name + " (" + username + ")";
-        }
     }
 
     static final class Product {
@@ -77,11 +72,6 @@ public final class BengkelApp {
             this.phone = phone;
             this.address = address;
             this.active = active;
-        }
-
-        @Override
-        public String toString() {
-            return name;
         }
     }
 
@@ -126,20 +116,6 @@ public final class BengkelApp {
         return users;
     }
 
-    static List<User> getCustomers() throws SQLException {
-        List<User> customers = new ArrayList<>();
-        String sql = "SELECT id, nama_pengguna, nama_lengkap, no_telepon, alamat, peran, aktif "
-                + "FROM users WHERE peran = 'CUSTOMER' AND aktif ORDER BY nama_lengkap, nama_pengguna";
-        try (Connection connection = getConnection();
-                Statement statement = connection.createStatement();
-                ResultSet result = statement.executeQuery(sql)) {
-            while (result.next()) {
-                customers.add(readUser(result));
-            }
-        }
-        return customers;
-    }
-
     private static User readUser(ResultSet result) throws SQLException {
         return new User(result.getInt("id"), result.getString("nama_pengguna"),
                 result.getString("nama_lengkap"), result.getString("no_telepon"),
@@ -148,6 +124,13 @@ public final class BengkelApp {
 
     static void createUser(String username, String name, String password, String phone,
             String address, String role) throws SQLException {
+        if (!username.trim().matches("[A-Za-z]{3,50}") ||
+                !name.trim().matches("[A-Za-z ]{3,100}") ||
+                password.length() < 8 ||
+                !phone.trim().replaceAll("[\\s\\-().+]", "").matches("(08|62)[0-9]{8,13}") ||
+                address.trim().length() > 500) {
+            throw new SQLException("Data akun tidak memenuhi aturan validasi.");
+        }
         String sql = "INSERT INTO users (nama_pengguna, kata_sandi_hash, nama_lengkap, no_telepon, alamat, peran) "
                 + "VALUES (lower(?), crypt(?, gen_salt('bf', 12)), ?, ?, ?, ?)";
         try (Connection connection = getConnection();
@@ -164,6 +147,12 @@ public final class BengkelApp {
 
     static void updateUser(int id, String name, String phone, String address, String role,
             String newPassword) throws SQLException {
+        if (!name.trim().matches("[A-Za-z ]{3,100}") ||
+                !phone.trim().replaceAll("[\\s\\-().+]", "").matches("(08|62)[0-9]{8,13}") ||
+                address.trim().length() > 500 ||
+                (newPassword != null && !newPassword.isEmpty() && newPassword.length() < 8)) {
+            throw new SQLException("Data akun tidak memenuhi aturan validasi.");
+        }
         boolean changePassword = newPassword != null && !newPassword.isEmpty();
         String sql = changePassword
                 ? "UPDATE users SET nama_lengkap = ?, no_telepon = ?, alamat = ?, peran = ?, "
@@ -216,6 +205,10 @@ public final class BengkelApp {
     }
 
     static void createProduct(String code, String name, String category, int price) throws SQLException {
+        if (code.trim().isEmpty() || code.trim().length() > 30 ||
+                name.trim().isEmpty() || name.trim().length() > 100 || price < 0) {
+            throw new SQLException("Data barang tidak memenuhi aturan validasi.");
+        }
         String sql = "INSERT INTO products (kode_barang, nama_barang, jenis_barang, harga_jual_default) "
                 + "VALUES (?, ?, ?, ?)";
         try (Connection connection = getConnection();
@@ -229,6 +222,10 @@ public final class BengkelApp {
     }
 
     static void updateProduct(int id, String code, String name, String category, int price) throws SQLException {
+        if (code.trim().isEmpty() || code.trim().length() > 30 ||
+                name.trim().isEmpty() || name.trim().length() > 100 || price < 0) {
+            throw new SQLException("Data barang tidak memenuhi aturan validasi.");
+        }
         String sql = "UPDATE products SET kode_barang = ?, nama_barang = ?, jenis_barang = ?, "
                 + "harga_jual_default = ?, diperbarui_pada = now() WHERE id = ?";
         try (Connection connection = getConnection();
@@ -289,6 +286,11 @@ public final class BengkelApp {
     }
 
     static void createSupplier(String name, String phone, String address) throws SQLException {
+        if (name.trim().length() < 3 || name.trim().length() > 100 ||
+                !phone.trim().replaceAll("[\\s\\-().+]", "").matches("(08|62)[0-9]{8,13}") ||
+                address.trim().length() > 500) {
+            throw new SQLException("Data supplier tidak memenuhi aturan validasi.");
+        }
         String sql = "INSERT INTO suppliers (nama_supplier, no_telepon, alamat) VALUES (?, ?, ?)";
         try (Connection connection = getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -300,6 +302,11 @@ public final class BengkelApp {
     }
 
     static void updateSupplier(int id, String name, String phone, String address) throws SQLException {
+        if (name.trim().length() < 3 || name.trim().length() > 100 ||
+                !phone.trim().replaceAll("[\\s\\-().+]", "").matches("(08|62)[0-9]{8,13}") ||
+                address.trim().length() > 500) {
+            throw new SQLException("Data supplier tidak memenuhi aturan validasi.");
+        }
         String sql = "UPDATE suppliers SET nama_supplier = ?, no_telepon = ?, alamat = ? WHERE id = ?";
         try (Connection connection = getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -321,8 +328,24 @@ public final class BengkelApp {
         }
     }
 
-    static String createTransaction(User actor, String type, Integer partyId, String partyName,
-            Product product, int quantity, int price) throws SQLException {
+    static String createTransaction(User actor, String type, String party, Product product,
+            int quantity, int price) throws SQLException {
+        if (!"IN".equals(type) && !"OUT".equals(type)) {
+            throw new SQLException("Tipe transaksi tidak valid.");
+        }
+        if (quantity <= 0 || price < 0) {
+            throw new SQLException("Jumlah harus lebih dari 0 dan harga tidak boleh negatif.");
+        }
+        if ("OUT".equals(type) && quantity > product.stock) {
+            throw new SQLException("Stok tidak cukup. Stok tersedia: " + product.stock);
+        }
+        if ("OUT".equals(type) && !"CUSTOMER".equals(actor.role)
+                && (party == null || party.trim().isEmpty())) {
+            throw new SQLException("Nama pelanggan wajib diisi.");
+        }
+        if ("IN".equals(type) && (party == null || party.trim().isEmpty())) {
+            throw new SQLException("Supplier wajib dipilih.");
+        }
         String insertSql = "INSERT INTO transactions "
                 + "(tipe_transaksi, id_pelanggan, nama_pelanggan, id_supplier, dicatat_oleh, metode_bayar) "
                 + "VALUES (?, ?, ?, ?, ?, 'TUNAI') RETURNING id, no_faktur";
@@ -340,19 +363,15 @@ public final class BengkelApp {
                     if ("OUT".equals(type) && "CUSTOMER".equals(actor.role)) {
                         insert.setInt(2, actor.id);
                         insert.setNull(3, java.sql.Types.VARCHAR);
-                    } else if ("OUT".equals(type) && partyId != null) {
-                        insert.setInt(2, partyId);
-                        insert.setNull(3, java.sql.Types.VARCHAR);
                     } else if ("OUT".equals(type)) {
                         insert.setNull(2, java.sql.Types.INTEGER);
-                        insert.setString(3, partyName.trim());
+                        insert.setString(3, party.trim());
                     } else {
                         insert.setNull(2, java.sql.Types.INTEGER);
                         insert.setNull(3, java.sql.Types.VARCHAR);
                     }
                     if ("IN".equals(type)) {
-                        int supplierId = partyId == null
-                                ? findSupplierIdOnConnection(connection, partyName) : partyId;
+                        int supplierId = findSupplierIdOnConnection(connection, party);
                         if (supplierId < 0) {
                             throw new SQLException("Supplier aktif tidak ditemukan.");
                         }

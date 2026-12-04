@@ -11,7 +11,7 @@ public class Transaksi extends JFrame {
     private static final Color WARNA_ERROR = new Color(200, 30, 30);
     private static final Color WARNA_VALID = new Color(25, 135, 84);
 
-    JComboBox<Object> txtPihak = new JComboBox<>();
+    JComboBox<String> txtPihak = new JComboBox<>();
     JTextField txtBarang = new JTextField();
     JTextField txtJumlah = new JTextField();
     JTextField txtHarga = new JTextField();
@@ -107,20 +107,8 @@ public class Transaksi extends JFrame {
             boolean valid = true;
 
             String tipe = cmbTipe.getSelectedIndex() == 1 ? "IN" : "OUT";
-            Object selectedParty = txtPihak.getSelectedItem();
-            Integer partyId = null;
-            String pihak = "";
-            if (selectedParty instanceof BengkelApp.Supplier) {
-                BengkelApp.Supplier supplier = (BengkelApp.Supplier) selectedParty;
-                partyId = supplier.id;
-                pihak = supplier.name;
-            } else if (selectedParty instanceof BengkelApp.User) {
-                BengkelApp.User customer = (BengkelApp.User) selectedParty;
-                partyId = customer.id;
-                pihak = customer.name;
-            } else if (selectedParty != null) {
-                pihak = selectedParty.toString().trim();
-            }
+            Object selectedParty = txtPihak.isEditable() ? txtPihak.getEditor().getItem() : txtPihak.getSelectedItem();
+            String pihak = selectedParty == null ? "" : selectedParty.toString().trim();
             String barang = txtBarang.getText().trim();
             valid &= cekPihak(true);
             valid &= cekBarang(true);
@@ -137,8 +125,14 @@ public class Transaksi extends JFrame {
                     JOptionPane.showMessageDialog(this, "Barang aktif tidak ditemukan. Gunakan kode atau nama yang tepat.");
                     return;
                 }
-                String noFaktur = BengkelApp.createTransaction(actor, tipe, partyId, pihak, product,
-                        Integer.parseInt(txtJumlah.getText().trim()),
+                int quantity = Integer.parseInt(txtJumlah.getText().trim());
+                if ("OUT".equals(tipe) && quantity > product.stock) {
+                    JOptionPane.showMessageDialog(this,
+                            "Stok tidak cukup. Stok tersedia: " + product.stock);
+                    return;
+                }
+                String noFaktur = BengkelApp.createTransaction(actor, tipe, pihak, product,
+                        quantity,
                         Integer.parseInt(txtHarga.getText().trim()));
                 muatTransaksi();
                 JOptionPane.showMessageDialog(this, "Transaksi berhasil disimpan: " + noFaktur);
@@ -172,14 +166,6 @@ public class Transaksi extends JFrame {
         } else {
             txtPihak.setEditable(true);
             txtPihak.addItem("");
-            try {
-                for (BengkelApp.User customer : BengkelApp.getCustomers()) {
-                    txtPihak.addItem(customer);
-                }
-            } catch (SQLException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal memuat pelanggan",
-                        JOptionPane.ERROR_MESSAGE);
-            }
         }
         cekPihak(false);
     }
@@ -197,12 +183,10 @@ public class Transaksi extends JFrame {
     }
 
     private boolean cekPihak(boolean tampilkanError) {
-        Object value = txtPihak.getSelectedItem();
+        Object value = txtPihak.isEditable() ? txtPihak.getEditor().getItem() : txtPihak.getSelectedItem();
         boolean valid = cmbTipe.getSelectedIndex() == 1
-                ? value instanceof BengkelApp.Supplier
-                : ("CUSTOMER".equals(actor.role)
-                        || (value instanceof BengkelApp.User)
-                        || (value != null && !value.toString().trim().isEmpty()));
+                ? (txtPihak.getSelectedIndex() > 0 && value != null && !value.toString().trim().isEmpty())
+                : ("CUSTOMER".equals(actor.role) || (value != null && !value.toString().trim().isEmpty()));
         if (valid) {
             txtPihak.setBorder(BorderFactory.createLineBorder(WARNA_VALID));
         } else if (tampilkanError) {
