@@ -1,246 +1,258 @@
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JComponent;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.JTextField;
-import javax.swing.ListSelectionModel;
-import javax.swing.SwingUtilities;
+import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
+import java.awt.Color;
+import java.util.function.Supplier;
 
-// Form untuk mengelola data stok barang (data disimpan di tabel, tanpa database)
+// Halaman buat ngatur stok barang
 public class ManajemenStok extends JFrame {
 
-    // Komponen input pada form
-    private final JTextField txtId = new JTextField();
-    private final JTextField txtKode = new JTextField();
-    private final JTextField txtNama = new JTextField();
-    private final JComboBox<String> cmbKategori = new JComboBox<>(
+    // Kotak-kotak isian
+    JPanel panel = new JPanel(null); // null = posisi komponen kita atur sendiri
+    JTextField txtId = new JTextField();
+    JTextField txtKode = new JTextField();
+    JTextField txtNama = new JTextField();
+    JTextField txtHarga = new JTextField();
+    JTextField txtStok = new JTextField();
+    JComboBox<String> cmbKategori = new JComboBox<>(
             new String[] { "Oli", "Ban", "Aki", "Rem", "Busi", "Sparepart", "Aksesoris" });
-    private final JTextField txtHarga = new JTextField();
-    private final JTextField txtStok = new JTextField();
 
-    // Tombol aksi
-    private final JButton btnTambah = new JButton("Tambah");
-    private final JButton btnEdit = new JButton("Edit");
-    private final JButton btnUpdate = new JButton("Update");
-    private final JButton btnStatus = new JButton("Nonaktifkan");
+    // Tombol-tombol
+    JButton btnTambah = new JButton("Tambah");
+    JButton btnEdit = new JButton("Edit");
+    JButton btnUpdate = new JButton("Update");
+    JButton btnStatus = new JButton("Nonaktifkan");
 
-    // Model tabel, isi sel tidak bisa diedit langsung
-    private final DefaultTableModel model = new DefaultTableModel(
+    // model = isi datanya, tabel = tampilannya
+    DefaultTableModel model = new DefaultTableModel(
             new String[] { "ID", "Kode Barang", "Nama Barang", "Kategori", "Harga", "Stok", "Status" }, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
+        public boolean isCellEditable(int baris, int kolom) {
+            return false; // tabel nggak bisa diketik langsung
         }
     };
-    private final JTable tabel = new JTable(model);
+    JTable tabel = new JTable(model);
 
-    // Nomor ID otomatis untuk barang berikutnya
-    private int idBerikutnya = 1;
-    // Baris yang sedang diedit, -1 berarti tidak ada
-    private int barisDiedit = -1;
+    int idBerikutnya = 1; // nomor ID buat barang selanjutnya
+    int barisDiedit = -1; // -1 artinya lagi nggak ngedit apa-apa
 
-    // Mengatur jendela, komponen, dan event
     public ManajemenStok() {
         setTitle("Manajemen Stok - Sumber Lancar");
         setSize(700, 520);
-        setResizable(false);
-        setLocationRelativeTo(null);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-
-        // Layout null agar posisi komponen diatur manual dengan setBounds
-        JPanel panel = new JPanel(null);
+        setResizable(false); // ukuran jendela dikunci
+        setLocationRelativeTo(null); // muncul di tengah layar
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
         add(panel);
 
-        // Input form: ID, Kode, Nama di kiri; Kategori, Harga, Stok di kanan
-        txtId.setEditable(false);
-        tambahInput(panel, "ID", 20, 20, txtId);
-        tambahInput(panel, "Kode Barang", 20, 60, txtKode);
-        tambahInput(panel, "Nama Barang", 20, 100, txtNama);
-        tambahInput(panel, "Kategori", 355, 20, cmbKategori);
-        tambahInput(panel, "Harga", 355, 60, txtHarga);
-        tambahInput(panel, "Stok", 355, 100, txtStok);
+        // Kolom kiri
+        txtId.setEditable(false); // ID otomatis, nggak boleh diketik
+        tambahInput("ID", 20, 15, txtId);
+        tambahInput("Kode Barang", 20, 65, txtKode);
+        tambahInput("Nama Barang", 20, 115, txtNama);
+        // Kolom kanan
+        tambahInput("Kategori", 355, 15, cmbKategori);
+        tambahInput("Harga", 355, 65, txtHarga);
+        tambahInput("Stok", 355, 115, txtStok);
 
-        // Posisi tombol (Edit dan Update menempati tempat yang sama)
-        btnTambah.setBounds(20, 150, 205, 32);
-        btnEdit.setBounds(240, 150, 205, 32);
-        btnUpdate.setBounds(240, 150, 205, 32);
-        btnStatus.setBounds(460, 150, 205, 32);
-        panel.add(btnTambah);
-        panel.add(btnEdit);
-        panel.add(btnUpdate);
-        panel.add(btnStatus);
+        // Pasang "pengintai" biar dicek langsung pas ngetik
+        liveCheck(txtKode, 65, 20, () -> cekKode());
+        liveCheck(txtNama, 115, 20, () -> cekWajib(txtNama));
+        liveCheck(txtHarga, 65, 355, () -> cekAngka(txtHarga));
+        liveCheck(txtStok, 115, 355, () -> cekAngka(txtStok));
 
-        // Pengaturan tabel dan lebar tiap kolom
-        tabel.setRowHeight(24);
-        tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        tabel.getTableHeader().setReorderingAllowed(false);
-        int[] lebar = { 40, 95, 180, 90, 100, 50, 80 };
-        for (int i = 0; i < lebar.length; i++) {
-            tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
-        }
+        // Edit dan Update ditaruh di tempat yang sama, gantian munculnya
+        tambahTombol(btnTambah, 20);
+        tambahTombol(btnEdit, 240);
+        tambahTombol(btnUpdate, 240);
+        tambahTombol(btnStatus, 460);
 
+        // Tabel, dibungkus JScrollPane biar bisa di-scroll
         JScrollPane scroll = new JScrollPane(tabel);
-        scroll.setBounds(20, 198, 645, 262);
+        scroll.setBounds(20, 215, 645, 250);
         panel.add(scroll);
+        tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); // cuma bisa pilih 1 baris
+        tabel.getTableHeader().setReorderingAllowed(false); // kolom nggak bisa digeser
+        tabel.getColumnModel().getColumn(2).setPreferredWidth(180); // kolom nama dilebarin
 
-        // Aksi saat tombol diklik atau baris tabel dipilih
+        // "Kalau tombol dipencet, jalankan method ini"
         btnTambah.addActionListener(e -> tambahBarang());
         btnEdit.addActionListener(e -> editBarang());
         btnUpdate.addActionListener(e -> updateBarang());
         btnStatus.addActionListener(e -> ubahStatus());
+
+        // Jalan tiap kita klik baris lain di tabel
         tabel.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                // Pindah baris saat sedang edit akan membatalkan edit
-                if (barisDiedit != -1 && tabel.getSelectedRow() != barisDiedit && tabel.getSelectedRow() != -1) {
-                    int barisBaru = tabel.getSelectedRow();
-                    resetForm();
-                    tabel.setRowSelectionInterval(barisBaru, barisBaru);
-                }
-                perbaruiTombolStatus();
+            int baris = tabel.getSelectedRow();
+            // Lagi ngedit tapi klik baris lain? Editnya dibatalin
+            if (barisDiedit != -1 && baris != -1 && baris != barisDiedit) {
+                resetForm();
+                tabel.setRowSelectionInterval(baris, baris);
             }
+            aturTombolStatus();
         });
 
         resetForm();
     }
 
-    // Menambahkan satu pasang label dan input ke panel
-    private void tambahInput(JPanel panel, String teks, int x, int y, JComponent input) {
+    // Bikin tulisan + kotak isian. x = jarak dari kiri, y = jarak dari atas
+    void tambahInput(String teks, int x, int y, JComponent input) {
         JLabel label = new JLabel(teks);
-        label.setBounds(x, y, 95, 28);
+        label.setBounds(x, y, 95, 28); // (x, y, lebar, tinggi)
         panel.add(label);
         input.setBounds(x + 100, y, 210, 28);
         panel.add(input);
     }
 
-    // Membaca dan memvalidasi form, mengembalikan null jika tidak valid
-    private Object[] bacaForm() {
-        String kode = txtKode.getText().trim().toUpperCase();
-        String nama = txtNama.getText().trim();
-
-        if (kode.isEmpty() || nama.isEmpty()) {
-            pesan("Kode Barang dan Nama Barang wajib diisi!");
-            return null;
-        }
-        // Kode Barang tidak boleh sama dengan barang lain
-        for (int i = 0; i < model.getRowCount(); i++) {
-            if (i != barisDiedit && model.getValueAt(i, 1).equals(kode)) {
-                pesan("Kode Barang sudah dipakai!");
-                return null;
-            }
-        }
-
-        // Harga dan Stok harus angka bulat dan tidak negatif
-        int harga;
-        int stok;
-        try {
-            harga = Integer.parseInt(txtHarga.getText().trim());
-            stok = Integer.parseInt(txtStok.getText().trim());
-        } catch (NumberFormatException ex) {
-            pesan("Harga dan Stok harus berupa angka bulat (tanpa titik/koma)!");
-            return null;
-        }
-        if (harga < 0 || stok < 0) {
-            pesan("Harga dan Stok tidak boleh negatif!");
-            return null;
-        }
-
-        return new Object[] { Integer.parseInt(txtId.getText()), kode, nama,
-                cmbKategori.getSelectedItem(), harga, stok, "Aktif" };
+    void tambahTombol(JButton tombol, int x) {
+        tombol.setBounds(x, 170, 205, 32);
+        panel.add(tombol);
     }
 
-    // Menambahkan barang baru ke tabel
-    private void tambahBarang() {
-        Object[] data = bacaForm();
-        if (data == null) {
-            return;
+    // Bikin catatan kecil di bawah kotak, isinya berubah tiap kita ngetik
+    // Supplier = method yang "dititipin", dipanggil pakai .get()
+    void liveCheck(JTextField kotak, int y, int x, Supplier<String> cek) {
+        JLabel catatan = new JLabel();
+        catatan.setForeground(Color.RED);
+        catatan.setBounds(x + 100, y + 29, 220, 16);
+        panel.add(catatan);
+
+        kotak.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { // pas ngetik
+                catatan.setText(cek.get());
+            }
+
+            public void removeUpdate(DocumentEvent e) { // pas hapus
+                // Kalau kotaknya kosong, catatannya ikut dikosongin
+                catatan.setText(kotak.getText().isEmpty() ? "" : cek.get());
+            }
+
+            public void changedUpdate(DocumentEvent e) { // wajib ditulis, tapi nggak dipakai
+            }
+        });
+    }
+
+    // ===== ATURAN CEK =====
+    // Kalau salah, balikin pesan error. Kalau aman, balikin teks kosong ""
+
+    String cekWajib(JTextField kotak) {
+        return kotak.getText().trim().isEmpty() ? "Wajib diisi" : "";
+    }
+
+    String cekKode() {
+        String kode = txtKode.getText().trim();
+        if (kode.isEmpty()) {
+            return "Wajib diisi";
         }
-        model.addRow(data);
-        idBerikutnya++;
+        // Cek satu-satu, ada kode yang kembar nggak
+        for (int i = 0; i < model.getRowCount(); i++) {
+            // equalsIgnoreCase = huruf besar/kecil dianggap sama
+            if (i != barisDiedit && kode.equalsIgnoreCase(model.getValueAt(i, 1).toString())) {
+                return "Kode sudah dipakai";
+            }
+        }
+        return "";
+    }
+
+    String cekAngka(JTextField kotak) {
+        // \\d{1,9} = angka doang, 1 sampai 9 digit (jadi nggak bisa minus)
+        return kotak.getText().trim().matches("\\d{1,9}") ? "" : "Isi angka bulat, maks 9 digit";
+    }
+
+    // true kalau semua isian aman. Kalau nggak, munculin popup
+    boolean formValid() {
+        String[] hasil = { cekKode(), cekWajib(txtNama), cekAngka(txtHarga), cekAngka(txtStok) };
+        String[] namaKotak = { "Kode Barang", "Nama Barang", "Harga", "Stok" };
+        for (int i = 0; i < hasil.length; i++) {
+            if (!hasil[i].isEmpty()) {
+                JOptionPane.showMessageDialog(this, namaKotak[i] + ": " + hasil[i]);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ===== AKSI TOMBOL =====
+
+    void tambahBarang() {
+        if (!formValid()) {
+            return; // berhenti, nggak jadi disimpan
+        }
+        // Bikin baris kosong dulu, baru diisi
+        model.addRow(new Object[] { idBerikutnya++, "", "", "", "", "", "Aktif" });
+        isiBaris(model.getRowCount() - 1);
         resetForm();
     }
 
-    // Memindahkan data baris yang dipilih ke form
-    private void editBarang() {
-        int row = tabel.getSelectedRow();
-        if (row == -1) {
-            pesan("Pilih barang di tabel terlebih dahulu!");
+    void updateBarang() {
+        if (!formValid()) {
             return;
         }
-        barisDiedit = row;
-        txtId.setText(model.getValueAt(row, 0).toString());
-        txtKode.setText(model.getValueAt(row, 1).toString());
-        txtNama.setText(model.getValueAt(row, 2).toString());
-        cmbKategori.setSelectedItem(model.getValueAt(row, 3));
-        txtHarga.setText(model.getValueAt(row, 4).toString());
-        txtStok.setText(model.getValueAt(row, 5).toString());
+        isiBaris(barisDiedit);
+        resetForm();
+    }
+
+    // Pindahin isi form ke tabel (kolom 1 sampai 5)
+    void isiBaris(int baris) {
+        model.setValueAt(txtKode.getText().trim().toUpperCase(), baris, 1);
+        model.setValueAt(txtNama.getText().trim(), baris, 2);
+        model.setValueAt(cmbKategori.getSelectedItem(), baris, 3);
+        model.setValueAt(txtHarga.getText().trim(), baris, 4);
+        model.setValueAt(txtStok.getText().trim(), baris, 5);
+    }
+
+    // Kebalikannya: pindahin isi tabel ke form
+    void editBarang() {
+        int baris = tabel.getSelectedRow();
+        if (baris == -1) {
+            JOptionPane.showMessageDialog(this, "Pilih barang di tabel dulu!");
+            return;
+        }
+        barisDiedit = baris; // harus diisi duluan, biar kodenya sendiri nggak dianggap kembar
+        txtId.setText(model.getValueAt(baris, 0).toString());
+        txtKode.setText(model.getValueAt(baris, 1).toString());
+        txtNama.setText(model.getValueAt(baris, 2).toString());
+        cmbKategori.setSelectedItem(model.getValueAt(baris, 3));
+        txtHarga.setText(model.getValueAt(baris, 4).toString());
+        txtStok.setText(model.getValueAt(baris, 5).toString());
 
         btnTambah.setEnabled(false);
         btnEdit.setVisible(false);
         btnUpdate.setVisible(true);
     }
 
-    // Menyimpan perubahan ke baris yang sedang diedit
-    private void updateBarang() {
-        Object[] data = bacaForm();
-        if (data == null) {
-            return;
-        }
-        // Kolom Status tidak ikut diubah, diatur lewat tombol Aktifkan/Nonaktifkan
-        for (int kolom = 1; kolom <= 5; kolom++) {
-            model.setValueAt(data[kolom], barisDiedit, kolom);
-        }
-        resetForm();
+    // Aktif jadi Nonaktif, Nonaktif jadi Aktif
+    void ubahStatus() {
+        int baris = tabel.getSelectedRow();
+        boolean aktif = model.getValueAt(baris, 6).equals("Aktif");
+        model.setValueAt(aktif ? "Nonaktif" : "Aktif", baris, 6); // syarat ? kalauBenar : kalauSalah
+        aturTombolStatus();
     }
 
-    // Mengganti status barang antara Aktif dan Nonaktif
-    private void ubahStatus() {
-        int row = tabel.getSelectedRow();
-        if (row == -1) {
-            return;
-        }
-        boolean aktif = model.getValueAt(row, 6).equals("Aktif");
-        model.setValueAt(aktif ? "Nonaktif" : "Aktif", row, 6);
-        perbaruiTombolStatus();
-    }
-
-    // Menyesuaikan teks tombol status dengan barang yang dipilih
-    private void perbaruiTombolStatus() {
-        int row = tabel.getSelectedRow();
-        btnStatus.setEnabled(row != -1);
-        boolean nonaktif = row != -1 && model.getValueAt(row, 6).equals("Nonaktif");
+    // Tulisan tombol ngikutin status barang yang dipilih
+    void aturTombolStatus() {
+        int baris = tabel.getSelectedRow();
+        btnStatus.setEnabled(baris != -1); // mati kalau belum pilih barang
+        boolean nonaktif = baris != -1 && model.getValueAt(baris, 6).equals("Nonaktif");
         btnStatus.setText(nonaktif ? "Aktifkan" : "Nonaktifkan");
     }
 
-    // Mengosongkan form dan mengembalikan tombol ke keadaan awal
-    private void resetForm() {
+    // Balikin semuanya ke kondisi awal
+    void resetForm() {
         barisDiedit = -1;
         txtId.setText(String.valueOf(idBerikutnya));
-        txtKode.setText("");
-        txtNama.setText("");
+        for (JTextField kotak : new JTextField[] { txtKode, txtNama, txtHarga, txtStok }) {
+            kotak.setText("");
+        }
         cmbKategori.setSelectedIndex(0);
-        txtHarga.setText("");
-        txtStok.setText("");
-
         btnTambah.setEnabled(true);
         btnEdit.setVisible(true);
         btnUpdate.setVisible(false);
         tabel.clearSelection();
-        perbaruiTombolStatus();
+        aturTombolStatus();
     }
 
-    // Menampilkan kotak pesan
-    private void pesan(String teks) {
-        JOptionPane.showMessageDialog(this, teks);
-    }
-
-    // Titik awal program
+    // Program mulai jalan dari sini
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new ManajemenStok().setVisible(true));
+        new ManajemenStok().setVisible(true);
     }
 }
