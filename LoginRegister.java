@@ -20,11 +20,13 @@ public class LoginRegister {
     private static final Color WARNA_VALID = new Color(25, 135, 84);
 
     private static String cekUsername(String value) {
-        return value.trim().matches("[A-Za-z]{3,50}") ? "" : "Username harus 3-50 huruf, tanpa spasi";
+        return value.trim().matches("[A-Za-z][A-Za-z0-9_.-]{2,49}")
+                ? "" : "Username harus diawali huruf dan berisi 3-50 huruf, angka, titik, '_' atau '-'";
     }
 
     private static String cekNama(String value) {
-        return value.trim().matches("[A-Za-z ]{3,100}") ? "" : "Nama harus 3-100 huruf";
+        return value.trim().matches("[A-Za-z][A-Za-z .'-]{2,99}")
+                ? "" : "Nama harus 3-100 karakter huruf";
     }
 
     private static String cekPassword(String value) {
@@ -32,8 +34,7 @@ public class LoginRegister {
     }
 
     private static String cekTelp(String value) {
-        String angka = value.replaceAll("[\\s\\-().+]", "");
-        return angka.matches("(08|62)\\d{8,13}") && value.trim().length() <= 20
+        return value.trim().matches("(08|62)[0-9]{8,13}")
                 ? "" : "Awali 08/62, panjang 10-15 digit";
     }
 
@@ -44,7 +45,8 @@ public class LoginRegister {
     private static boolean adaError(JFrame frame, String... messages) {
         for (String message : messages) {
             if (!message.isEmpty()) {
-                JOptionPane.showMessageDialog(frame, message);
+                JOptionPane.showMessageDialog(frame, message, "Validasi",
+                        JOptionPane.WARNING_MESSAGE);
                 return true;
             }
         }
@@ -118,6 +120,9 @@ public class LoginRegister {
         JTextField txtTelp = new JTextField(user.phone);
         JTextField txtAlamat = new JTextField(user.address == null ? "" : user.address);
         JPasswordField txtPassword = new JPasswordField();
+        InputFilters.personName(txtNama, 100);
+        InputFilters.digits(txtTelp, 15);
+        InputFilters.address(txtAlamat, 500);
         tambahInput(panel, "Username", 40, txtUsername);
         tambahInput(panel, "Nama Lengkap", 85, txtNama);
         tambahInput(panel, "No. WhatsApp", 130, txtTelp);
@@ -162,6 +167,7 @@ public class LoginRegister {
         JPanel loginPanel = new JPanel(null);
         JTextField txtLoginUser = new JTextField();
         JPasswordField txtLoginPass = new JPasswordField();
+        InputFilters.username(txtLoginUser);
         tambahInput(loginPanel, "Username", 60, txtLoginUser);
         tambahInput(loginPanel, "Password", 110, txtLoginPass);
         JButton login = tambahTombol(loginPanel, "Login", 260, 170);
@@ -173,6 +179,10 @@ public class LoginRegister {
         JPasswordField txtPass2 = new JPasswordField();
         JTextField txtTelp = new JTextField();
         JTextField txtAlamat = new JTextField();
+        InputFilters.username(txtUser);
+        InputFilters.personName(txtNama, 100);
+        InputFilters.digits(txtTelp, 15);
+        InputFilters.address(txtAlamat, 500);
         tambahInput(registerPanel, "Username", 30, txtUser);
         tambahInput(registerPanel, "Nama Lengkap", 85, txtNama);
         tambahInput(registerPanel, "Password", 140, txtPass);
@@ -196,7 +206,8 @@ public class LoginRegister {
             String address = txtAlamat.getText().trim();
 
             aturCatatan(noteUsername, username.isEmpty(), cekUsername(username).isEmpty(),
-                    "3-50 huruf, tanpa spasi", "Username harus 3-50 huruf, tanpa spasi", "✓ Username valid");
+                    "3-50 karakter, diawali huruf", "Username harus diawali huruf; gunakan huruf, angka, titik, '_' atau '-'",
+                    "✓ Username valid");
             aturCatatan(noteNama, name.isEmpty(), cekNama(name).isEmpty(),
                     "3-100 huruf", "Nama harus 3-100 huruf", "✓ Nama valid");
             aturCatatan(notePassword, password.isEmpty(), cekPassword(password).isEmpty(),
@@ -254,9 +265,19 @@ public class LoginRegister {
                     ? "" : "Password tidak sama";
             if (adaError(frame, cekUsername(username), cekNama(txtNama.getText()), cekPassword(password),
                     passwordMatch, cekTelp(txtTelp.getText()), cekAlamat(address))) {
+                if (!cekUsername(username).isEmpty()) {
+                    txtUser.requestFocusInWindow();
+                }
                 return;
             }
             try {
+                if (!BengkelApp.isUsernameAvailable(username, -1)) {
+                    JOptionPane.showMessageDialog(frame, "Username sudah digunakan. Silakan pilih username lain.",
+                            "Username tidak tersedia", JOptionPane.WARNING_MESSAGE);
+                    txtUser.requestFocusInWindow();
+                    txtUser.selectAll();
+                    return;
+                }
                 BengkelApp.createUser(username, txtNama.getText(), password, txtTelp.getText(),
                         address, "CUSTOMER");
                 JOptionPane.showMessageDialog(frame, "Akun berhasil dibuat. Silakan login.");
@@ -269,8 +290,14 @@ public class LoginRegister {
                 txtAlamat.setText("");
                 tabs.setSelectedIndex(0);
             } catch (SQLException ex) {
-                JOptionPane.showMessageDialog(frame, ex.getMessage(), "Gagal membuat akun",
-                        JOptionPane.ERROR_MESSAGE);
+                boolean duplicate = "23505".equals(ex.getSQLState());
+                JOptionPane.showMessageDialog(frame, ex.getMessage(),
+                        duplicate ? "Username tidak tersedia" : "Gagal membuat akun",
+                        duplicate ? JOptionPane.WARNING_MESSAGE : JOptionPane.ERROR_MESSAGE);
+                if (duplicate) {
+                    txtUser.requestFocusInWindow();
+                    txtUser.selectAll();
+                }
             }
         });
 

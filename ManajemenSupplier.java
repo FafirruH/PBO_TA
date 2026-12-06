@@ -61,6 +61,9 @@ public class ManajemenSupplier extends JFrame {
         tambahInput(panel, "Nama Supplier", 55, txtNama, noteNama);
         tambahInput(panel, "No Telp", 105, txtTelp, noteTelp);
         tambahInput(panel, "Alamat", 155, txtAlamat, noteAlamat);
+        InputFilters.personName(txtNama, 100);
+        InputFilters.digits(txtTelp, 15);
+        InputFilters.address(txtAlamat, 500);
 
         btnCreate.setBounds(20, 210, 205, 32);
         btnEdit.setBounds(240, 210, 205, 32);
@@ -108,6 +111,7 @@ public class ManajemenSupplier extends JFrame {
         });
 
         resetForm();
+        muatData();
     }
 
     private void tambahInput(JPanel panel, String teks, int y, JTextField input, JLabel note) {
@@ -152,11 +156,10 @@ public class ManajemenSupplier extends JFrame {
 
     private boolean cekTelp() {
         String telp = txtTelp.getText().trim();
-        String normalized = telp.replaceAll("[\\s\\-().+]", "");
-        boolean valid = normalized.matches("(08|62)[0-9]{8,13}") && telp.length() <= 20;
+        boolean valid = telp.matches("(08|62)[0-9]{8,13}");
         return tampilkanNote(noteTelp, telp, valid,
                 "Awali 08/62, panjang 10-15 digit",
-                "* Tidak sesuai! Harus diawali 08/62 dan terdiri dari 10-15 digit",
+                "* Tidak sesuai! Masukkan 10-15 digit tanpa spasi/simbol",
                 "✓ No Telp valid");
     }
 
@@ -208,7 +211,7 @@ public class ManajemenSupplier extends JFrame {
         barisDiedit = row;
         txtId.setText(model.getValueAt(row, 0).toString());
         txtNama.setText(model.getValueAt(row, 1).toString());
-        txtTelp.setText(model.getValueAt(row, 2).toString());
+        txtTelp.setText(model.getValueAt(row, 2).toString().replaceAll("[^0-9]", ""));
         txtAlamat.setText(model.getValueAt(row, 3).toString());
         btnCreate.setEnabled(false);
         btnEdit.setVisible(false);

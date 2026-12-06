@@ -2,9 +2,11 @@ import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 import java.awt.Color;
 import java.sql.SQLException;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 // Halaman buat ngatur stok barang
 public class ManajemenStok extends JFrame {
@@ -16,6 +18,9 @@ public class ManajemenStok extends JFrame {
     JTextField txtNama = new JTextField();
     JTextField txtHarga = new JTextField();
     JTextField txtStok = new JTextField();
+    JTextField txtCari = new JTextField();
+    JComboBox<String> cmbFilter = new JComboBox<>(
+            new String[] { "Kode Barang", "Nama Barang", "Kategori" });
     JComboBox<String> cmbKategori = new JComboBox<>(
             new String[] { "Oli", "Ban", "Aki", "Rem", "Busi", "Sparepart", "Aksesoris" });
 
@@ -33,6 +38,7 @@ public class ManajemenStok extends JFrame {
         }
     };
     JTable tabel = new JTable(model);
+    TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
 
     int barisDiedit = -1; // -1 artinya lagi nggak ngedit apa-apa
 
@@ -55,6 +61,9 @@ public class ManajemenStok extends JFrame {
         tambahInput("Kategori", 355, 15, cmbKategori);
         tambahInput("Harga", 355, 65, txtHarga);
         tambahInput("Stok (otomatis)", 355, 115, txtStok);
+        InputFilters.productCode(txtKode);
+        InputFilters.productText(txtNama, 100);
+        InputFilters.digits(txtHarga, 9);
 
         // Pasang "pengintai" biar dicek langsung pas ngetik
         liveCheck(txtKode, 65, 20, () -> cekKode());
@@ -67,10 +76,26 @@ public class ManajemenStok extends JFrame {
         tambahTombol(btnUpdate, 240);
         tambahTombol(btnStatus, 460);
 
+        JLabel lblCari = new JLabel("Cari:");
+        lblCari.setBounds(20, 208, 45, 28);
+        panel.add(lblCari);
+        cmbFilter.setBounds(65, 208, 135, 28);
+        panel.add(cmbFilter);
+        txtCari.setBounds(210, 208, 455, 28);
+        panel.add(txtCari);
+        InputFilters.productText(txtCari, 100);
+        txtCari.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent event) { filterTabel(); }
+            public void removeUpdate(DocumentEvent event) { filterTabel(); }
+            public void changedUpdate(DocumentEvent event) { filterTabel(); }
+        });
+        cmbFilter.addActionListener(event -> filterTabel());
+
         // Tabel, dibungkus JScrollPane biar bisa di-scroll
         JScrollPane scroll = new JScrollPane(tabel);
-        scroll.setBounds(20, 215, 645, 250);
+        scroll.setBounds(20, 245, 645, 220);
         panel.add(scroll);
+        tabel.setRowSorter(sorter);
         tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); // cuma bisa pilih 1 baris
         tabel.getTableHeader().setReorderingAllowed(false); // kolom nggak bisa digeser
         tabel.getColumnModel().getColumn(2).setPreferredWidth(180); // kolom nama dilebarin
@@ -85,15 +110,28 @@ public class ManajemenStok extends JFrame {
         tabel.getSelectionModel().addListSelectionListener(e -> {
             int baris = tabel.getSelectedRow();
             // Lagi ngedit tapi klik baris lain? Editnya dibatalin
-            if (barisDiedit != -1 && baris != -1 && baris != barisDiedit) {
+            if (barisDiedit != -1 && baris != -1
+                    && tabel.convertRowIndexToModel(baris) != barisDiedit) {
                 resetForm();
-                tabel.setRowSelectionInterval(baris, baris);
+                if (baris < tabel.getRowCount()) {
+                    tabel.setRowSelectionInterval(baris, baris);
+                }
             }
             aturTombolStatus();
         });
 
         resetForm();
         muatData();
+    }
+
+    void filterTabel() {
+        String query = txtCari.getText().trim();
+        if (query.isEmpty()) {
+            sorter.setRowFilter(null);
+            return;
+        }
+        int column = cmbFilter.getSelectedIndex() + 1;
+        sorter.setRowFilter(RowFilter.regexFilter("(?i)" + Pattern.quote(query), column));
     }
 
     // Bikin tulisan + kotak isian. x = jarak dari kiri, y = jarak dari atas

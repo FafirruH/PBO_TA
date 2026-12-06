@@ -54,6 +54,10 @@ public class DaftarAkun extends JFrame {
         tambahInput(panel, "Alamat", 155, txtAlamat);
         tambahInput(panel, "Password", 200, txtPassword);
         tambahInput(panel, "Role", 245, cmbRole);
+        InputFilters.username(txtUsername);
+        InputFilters.personName(txtNama, 100);
+        InputFilters.digits(txtTelepon, 15);
+        InputFilters.address(txtAlamat, 500);
         JLabel passwordHint = new JLabel("Saat edit, kosongkan password jika tidak ingin menggantinya.");
         passwordHint.setFont(new Font("SansSerif", Font.ITALIC, 11));
         passwordHint.setBounds(170, 272, 520, 18);
@@ -119,16 +123,18 @@ public class DaftarAkun extends JFrame {
         String phone = txtTelepon.getText().trim();
         String address = txtAlamat.getText().trim();
         String password = new String(txtPassword.getPassword());
-        if (creating && !username.matches("[A-Za-z]{3,50}")) {
-            JOptionPane.showMessageDialog(this, "Username harus 3-50 huruf tanpa spasi.");
+        if (!username.matches("[A-Za-z][A-Za-z0-9_.-]{2,49}")) {
+            JOptionPane.showMessageDialog(this,
+                    "Username harus diawali huruf dan berisi 3-50 huruf, angka, titik, '_' atau '-'.",
+                    "Validasi username", JOptionPane.WARNING_MESSAGE);
+            txtUsername.requestFocusInWindow();
             return false;
         }
-        if (!name.matches("[A-Za-z ]{3,100}")) {
-            JOptionPane.showMessageDialog(this, "Nama harus 3-100 huruf dan boleh memakai spasi.");
+        if (!name.matches("[A-Za-z][A-Za-z .'-]{2,99}")) {
+            JOptionPane.showMessageDialog(this, "Nama harus 3-100 karakter huruf.");
             return false;
         }
-        String normalizedPhone = phone.replaceAll("[\\s\\-().+]", "");
-        if (!normalizedPhone.matches("(08|62)[0-9]{8,13}") || phone.length() > 20) {
+        if (!phone.matches("(08|62)[0-9]{8,13}")) {
             JOptionPane.showMessageDialog(this, "No. telepon harus diawali 08/62 dan terdiri dari 10-15 digit.");
             return false;
         }
@@ -138,6 +144,19 @@ public class DaftarAkun extends JFrame {
         }
         if ((creating || !password.isEmpty()) && password.length() < 8) {
             JOptionPane.showMessageDialog(this, "Password minimal 8 karakter.");
+            return false;
+        }
+        try {
+            if (!BengkelApp.isUsernameAvailable(username, creating ? -1 : selectedUserId)) {
+                JOptionPane.showMessageDialog(this, "Username sudah digunakan. Silakan pilih username lain.",
+                        "Username tidak tersedia", JOptionPane.WARNING_MESSAGE);
+                txtUsername.requestFocusInWindow();
+                txtUsername.selectAll();
+                return false;
+            }
+        } catch (SQLException ex) {
+            showError("Gagal memeriksa username", ex);
+            txtUsername.requestFocusInWindow();
             return false;
         }
         return true;
@@ -168,11 +187,11 @@ public class DaftarAkun extends JFrame {
         selectedUserId = Integer.parseInt(model.getValueAt(row, 0).toString());
         txtUsername.setText(model.getValueAt(row, 1).toString());
         txtNama.setText(model.getValueAt(row, 2).toString());
-        txtTelepon.setText(model.getValueAt(row, 3).toString());
+        txtTelepon.setText(model.getValueAt(row, 3).toString().replaceAll("[^0-9]", ""));
         txtAlamat.setText(model.getValueAt(row, 4) == null ? "" : model.getValueAt(row, 4).toString());
         cmbRole.setSelectedItem(model.getValueAt(row, 5).toString());
         txtPassword.setText("");
-        txtUsername.setEditable(false);
+        txtUsername.setEditable(true);
         cmbRole.setEnabled(selectedUserId != currentUser.id);
         btnCreate.setEnabled(false);
         btnEdit.setEnabled(false);
@@ -184,7 +203,7 @@ public class DaftarAkun extends JFrame {
             return;
         }
         try {
-            BengkelApp.updateUser(selectedUserId, txtNama.getText(), txtTelepon.getText(),
+            BengkelApp.updateUser(selectedUserId, txtUsername.getText(), txtNama.getText(), txtTelepon.getText(),
                     txtAlamat.getText(), cmbRole.getSelectedItem().toString(),
                     new String(txtPassword.getPassword()));
             loadUsers();
@@ -245,7 +264,14 @@ public class DaftarAkun extends JFrame {
     }
 
     private void showError(String title, SQLException error) {
-        JOptionPane.showMessageDialog(this, error.getMessage(), title, JOptionPane.ERROR_MESSAGE);
+        boolean duplicate = "23505".equals(error.getSQLState());
+        JOptionPane.showMessageDialog(this, error.getMessage(),
+                duplicate ? "Username tidak tersedia" : title,
+                duplicate ? JOptionPane.WARNING_MESSAGE : JOptionPane.ERROR_MESSAGE);
+        if (duplicate) {
+            txtUsername.requestFocusInWindow();
+            txtUsername.selectAll();
+        }
     }
 
     public static void main(String[] args) {
