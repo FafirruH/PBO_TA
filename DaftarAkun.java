@@ -1,3 +1,4 @@
+import java.awt.Component;
 import java.awt.Font;
 import java.sql.SQLException;
 import javax.swing.JButton;
@@ -12,6 +13,8 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 
@@ -22,6 +25,11 @@ public class DaftarAkun extends JFrame {
     private final JTextField txtTelepon = new JTextField();
     private final JTextField txtAlamat = new JTextField();
     private final JPasswordField txtPassword = new JPasswordField();
+    private final JLabel noteUsername = new JLabel();
+    private final JLabel noteNama = new JLabel();
+    private final JLabel noteTelepon = new JLabel();
+    private final JLabel noteAlamat = new JLabel();
+    private final JLabel notePassword = new JLabel();
     private final JComboBox<String> cmbRole = new JComboBox<>(
             new String[] { "ADMIN", "MECHANIC", "CUSTOMER" });
     private final DefaultTableModel model = new DefaultTableModel(
@@ -41,7 +49,7 @@ public class DaftarAkun extends JFrame {
     public DaftarAkun(BengkelApp.User currentUser) {
         this.currentUser = currentUser;
         setTitle("Manajemen Akun");
-        setSize(900, 650);
+        setSize(700, 520);
         setResizable(false);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -54,15 +62,20 @@ public class DaftarAkun extends JFrame {
         tambahInput(panel, "Alamat", 155, txtAlamat);
         tambahInput(panel, "Password", 200, txtPassword);
         tambahInput(panel, "Role", 245, cmbRole);
+        tambahCatatan(panel, noteUsername, 48);
+        tambahCatatan(panel, noteNama, 93);
+        tambahCatatan(panel, noteTelepon, 138);
+        tambahCatatan(panel, noteAlamat, 183);
+        tambahCatatan(panel, notePassword, 228);
         JLabel passwordHint = new JLabel("Saat edit, kosongkan password jika tidak ingin menggantinya.");
         passwordHint.setFont(new Font("SansSerif", Font.ITALIC, 11));
-        passwordHint.setBounds(170, 272, 520, 18);
+        passwordHint.setBounds(170, 272, 500, 18);
         panel.add(passwordHint);
 
-        btnCreate.setBounds(20, 300, 150, 32);
-        btnEdit.setBounds(180, 300, 150, 32);
-        btnSave.setBounds(340, 300, 150, 32);
-        btnStatus.setBounds(500, 300, 165, 32);
+        btnCreate.setBounds(20, 300, 158, 32);
+        btnEdit.setBounds(186, 300, 158, 32);
+        btnSave.setBounds(352, 300, 158, 32);
+        btnStatus.setBounds(518, 300, 162, 32);
         panel.add(btnCreate);
         panel.add(btnEdit);
         panel.add(btnSave);
@@ -75,7 +88,7 @@ public class DaftarAkun extends JFrame {
         idColumn.setMaxWidth(0);
         idColumn.setPreferredWidth(0);
         JScrollPane scroll = new JScrollPane(tabel);
-        scroll.setBounds(20, 350, 845, 245);
+        scroll.setBounds(20, 345, 660, 160);
         panel.add(scroll);
 
         btnSave.setVisible(false);
@@ -84,21 +97,88 @@ public class DaftarAkun extends JFrame {
         btnEdit.addActionListener(event -> edit());
         btnSave.addActionListener(event -> update());
         btnStatus.addActionListener(event -> toggleStatus());
+        for (JTextField field : new JTextField[] {
+                txtUsername, txtNama, txtTelepon, txtAlamat, txtPassword }) {
+            pasangLiveCheck(field);
+        }
+        Validasi.pasangUsername(txtUsername);
+        Validasi.pasangNama(txtNama);
+        Validasi.pasangTelepon(txtTelepon);
+        Validasi.pasangAlamat(txtAlamat);
         tabel.getSelectionModel().addListSelectionListener(event -> {
             if (!event.getValueIsAdjusting()) {
                 updateStatusButton();
             }
         });
+        updateValidationNotes();
         loadUsers();
         setVisible(true);
     }
 
-    private void tambahInput(JPanel panel, String text, int y, java.awt.Component input) {
+    private void tambahInput(JPanel panel, String text, int y, Component input) {
         JLabel label = new JLabel(text);
         label.setBounds(20, y, 140, 28);
         panel.add(label);
-        input.setBounds(170, y, 520, 28);
+        input.setBounds(170, y, 500, 28);
         panel.add(input);
+    }
+
+    private void tambahCatatan(JPanel panel, JLabel note, int y) {
+        note.setFont(new Font("SansSerif", Font.ITALIC, 11));
+        note.setBounds(170, y, 500, 16);
+        panel.add(note);
+    }
+
+    private void pasangLiveCheck(JTextField field) {
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent event) {
+                updateValidationNotes();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent event) {
+                updateValidationNotes();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent event) {
+                updateValidationNotes();
+            }
+        });
+    }
+
+    private String cekUsername() {
+        String error = Validasi.cekUsername(txtUsername.getText());
+        if (error.isEmpty() && selectedUserId < 0 && usernameSudahDipakai(txtUsername.getText().trim())) {
+            return "Username sudah digunakan.";
+        }
+        return error;
+    }
+
+    private boolean usernameSudahDipakai(String username) {
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (username.equalsIgnoreCase(model.getValueAt(i, 1).toString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void updateValidationNotes() {
+        boolean creating = selectedUserId < 0;
+        Validasi.aturCatatan(noteUsername, txtUsername.getText().trim(), cekUsername(),
+                "Wajib diisi, 3-50 huruf/angka tanpa spasi", "✓ Username tersedia");
+        Validasi.aturCatatan(noteNama, txtNama.getText().trim(), Validasi.cekNama(txtNama.getText()),
+                "Wajib diisi, 3-100 huruf", "✓ Nama valid");
+        Validasi.aturCatatan(noteTelepon, txtTelepon.getText().trim(), Validasi.cekTelepon(txtTelepon.getText()),
+                "Awali 08/62, panjang 10-15 digit", "✓ Telepon valid");
+        Validasi.aturCatatan(noteAlamat, txtAlamat.getText().trim(), Validasi.cekAlamat(txtAlamat.getText()),
+                "Opsional, maksimal 500 karakter", "✓ Alamat valid");
+        Validasi.aturCatatan(notePassword, new String(txtPassword.getPassword()),
+                Validasi.cekPassword(new String(txtPassword.getPassword()), creating),
+                creating ? "Wajib diisi, minimal 8 karakter" : "Kosongkan jika tidak ingin mengganti password",
+                "✓ Password valid");
     }
 
     private void loadUsers() {
@@ -109,36 +189,24 @@ public class DaftarAkun extends JFrame {
                         user.role, user.active ? "Aktif" : "Nonaktif" });
             }
         } catch (SQLException ex) {
-            showError("Gagal memuat akun", ex);
+            Validasi.showError(this, ex.getMessage(), "Gagal memuat akun");
         }
     }
 
     private boolean validateForm(boolean creating) {
-        String username = txtUsername.getText().trim();
-        String name = txtNama.getText().trim();
-        String phone = txtTelepon.getText().trim();
-        String address = txtAlamat.getText().trim();
-        String password = new String(txtPassword.getPassword());
-        if (creating && !username.matches("[A-Za-z]{3,50}")) {
-            JOptionPane.showMessageDialog(this, "Username harus 3-50 huruf tanpa spasi.");
-            return false;
-        }
-        if (!name.matches("[A-Za-z ]{3,100}")) {
-            JOptionPane.showMessageDialog(this, "Nama harus 3-100 huruf dan boleh memakai spasi.");
-            return false;
-        }
-        String normalizedPhone = phone.replaceAll("[\\s\\-().+]", "");
-        if (!normalizedPhone.matches("(08|62)[0-9]{8,13}") || phone.length() > 20) {
-            JOptionPane.showMessageDialog(this, "No. telepon harus diawali 08/62 dan terdiri dari 10-15 digit.");
-            return false;
-        }
-        if (address.length() > 500) {
-            JOptionPane.showMessageDialog(this, "Alamat maksimal 500 karakter.");
-            return false;
-        }
-        if ((creating || !password.isEmpty()) && password.length() < 8) {
-            JOptionPane.showMessageDialog(this, "Password minimal 8 karakter.");
-            return false;
+        updateValidationNotes();
+        String[] errors = {
+                creating ? cekUsername() : "",
+                Validasi.cekNama(txtNama.getText()),
+                Validasi.cekTelepon(txtTelepon.getText()),
+                Validasi.cekAlamat(txtAlamat.getText()),
+                Validasi.cekPassword(new String(txtPassword.getPassword()), creating)
+        };
+        for (String error : errors) {
+            if (!error.isEmpty()) {
+                JOptionPane.showMessageDialog(this, error);
+                return false;
+            }
         }
         return true;
     }
@@ -154,7 +222,7 @@ public class DaftarAkun extends JFrame {
             loadUsers();
             resetForm();
         } catch (SQLException ex) {
-            showError("Gagal membuat akun", ex);
+            Validasi.showError(this, ex.getMessage(), "Gagal membuat akun");
         }
     }
 
@@ -174,6 +242,7 @@ public class DaftarAkun extends JFrame {
         txtPassword.setText("");
         txtUsername.setEditable(false);
         cmbRole.setEnabled(selectedUserId != currentUser.id);
+        updateValidationNotes();
         btnCreate.setEnabled(false);
         btnEdit.setEnabled(false);
         btnSave.setVisible(true);
@@ -190,7 +259,7 @@ public class DaftarAkun extends JFrame {
             loadUsers();
             resetForm();
         } catch (SQLException ex) {
-            showError("Gagal memperbarui akun", ex);
+            Validasi.showError(this, ex.getMessage(), "Gagal memperbarui akun");
         }
     }
 
@@ -211,7 +280,7 @@ public class DaftarAkun extends JFrame {
             loadUsers();
             updateStatusButton();
         } catch (SQLException ex) {
-            showError("Gagal mengubah status akun", ex);
+            Validasi.showError(this, ex.getMessage(), "Gagal mengubah status akun");
         }
     }
 
@@ -242,10 +311,7 @@ public class DaftarAkun extends JFrame {
         btnSave.setVisible(false);
         tabel.clearSelection();
         updateStatusButton();
-    }
-
-    private void showError(String title, SQLException error) {
-        JOptionPane.showMessageDialog(this, error.getMessage(), title, JOptionPane.ERROR_MESSAGE);
+        updateValidationNotes();
     }
 
     public static void main(String[] args) {

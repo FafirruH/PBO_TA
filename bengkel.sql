@@ -1,11 +1,9 @@
--- Fresh install / clean database: skrip ini menghapus objek lama lalu membuat skema lengkap
--- tanpa data dummy, hanya berisi 1 akun ADMIN awal.
 SET TIME ZONE 'Asia/Jakarta';
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 DROP VIEW     IF EXISTS v_laporan_laba_rugi, v_laporan_adj_out, v_kartu_stok, v_transaksi_header, v_stok_barang CASCADE;
 DROP TABLE    IF EXISTS transaction_detail_costs, inventory_batches, transaction_details, transactions, products, suppliers, users CASCADE;
-DROP SEQUENCE IF EXISTS seq_faktur_out, seq_faktur_in, seq_faktur_adj;
+DROP SEQUENCE IF EXISTS seq_kode_barang, seq_faktur_out, seq_faktur_in, seq_faktur_adj;
 DROP FUNCTION IF EXISTS buat_penjualan(integer, jsonb, integer, text, integer, integer);
 DROP FUNCTION IF EXISTS buat_penjualan(integer, jsonb, integer, text, integer);
 DROP FUNCTION IF EXISTS expire_pending();
@@ -16,13 +14,10 @@ DROP FUNCTION IF EXISTS fn_transaksi_ubah_status();
 DROP FUNCTION IF EXISTS fn_detail_sebelum_insert();
 DROP FUNCTION IF EXISTS fn_detail_terkunci();
 
+CREATE SEQUENCE seq_kode_barang START 1;
 CREATE SEQUENCE seq_faktur_out START 1;
 CREATE SEQUENCE seq_faktur_in  START 1;
 CREATE SEQUENCE seq_faktur_adj START 1;
-
--- =============================================================================
--- TABLES & INDEXES
--- =============================================================================
 
 CREATE TABLE users (
   id              SERIAL       PRIMARY KEY,
@@ -49,7 +44,9 @@ CREATE TABLE suppliers (
 
 CREATE TABLE products (
   id                 SERIAL       PRIMARY KEY,
-  kode_barang        VARCHAR(30)  NOT NULL UNIQUE,
+  kode_barang        VARCHAR(30)  NOT NULL UNIQUE
+                       DEFAULT ('BRG-' || lpad(nextval('seq_kode_barang')::text, 4, '0'))
+                       CHECK (kode_barang ~ '^BRG-[0-9]{4,}$'),
   nama_barang        VARCHAR(100) NOT NULL,
   jenis_barang       VARCHAR(30)  NOT NULL
                        CHECK (length(trim(jenis_barang)) >= 2 AND length(jenis_barang) <= 30),
@@ -140,10 +137,6 @@ CREATE TABLE transaction_detail_costs (
     REFERENCES transaction_details (id_transaksi, id_barang) ON DELETE RESTRICT
 );
 CREATE INDEX idx_transaction_detail_costs_batch ON transaction_detail_costs (id_batch);
-
--- =============================================================================
--- TRIGGERS & FUNCTIONS
--- =============================================================================
 
 CREATE FUNCTION fn_transaksi_awal() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -445,10 +438,6 @@ CREATE TRIGGER trg_transaksi_ubah_status
   WHEN (OLD.status IS DISTINCT FROM NEW.status)
   EXECUTE FUNCTION fn_transaksi_ubah_status();
 
--- =============================================================================
--- VIEWS
--- =============================================================================
-
 CREATE VIEW v_stok_barang AS
 SELECT x.*,
        CASE
@@ -575,10 +564,6 @@ LEFT JOIN biaya b  ON b.id_transaksi = t.id
 WHERE t.tipe_transaksi = 'ADJ_OUT'
   AND t.status = 'COMPLETED';
 
--- =============================================================================
--- HELPER FUNCTIONS
--- =============================================================================
-
 CREATE FUNCTION expire_pending() RETURNS INTEGER
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -631,10 +616,6 @@ BEGIN
   RETURN QUERY SELECT v_id, v_no, v_exp, v_subtotal;
 END $$;
 
--- =============================================================================
--- INITIAL ADMIN ACCOUNT ONLY
--- =============================================================================
-
 DO $$
 DECLARE
   v_admin_password TEXT := encode(gen_random_bytes(24), 'hex');
@@ -654,9 +635,3 @@ END $$;
 
 SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT MAX(id) FROM users));
 ANALYZE;
-
--- kalau ingin mengubah kata sandi admin, jalankan perintah berikut di psql (ganti PASSWORD_BARU_YANG_KUAT dengan kata sandi baru yang kuat):
-
---UPDATE users
---SET kata_sandi_hash = crypt('PASSWORD_BARU_YANG_KUAT', gen_salt('bf', 12))
---WHERE nama_pengguna = 'admin';

@@ -3,14 +3,18 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.Color;
+import java.awt.Font;
 import java.sql.SQLException;
-import java.util.function.Supplier;
 
-// Halaman buat ngatur stok barang
 public class ManajemenStok extends JFrame {
 
-    // Kotak-kotak isian
-    JPanel panel = new JPanel(null); // null = posisi komponen kita atur sendiri
+    private static final String PETUNJUK_KODE = "Dibuat otomatis oleh database";
+    private static final String PETUNJUK_NAMA = "Wajib diisi, 3-100 karakter";
+    private static final String PETUNJUK_HARGA = "Angka bulat, maksimal 9 digit";
+    private static final String BENAR_NAMA = "✓ Nama valid";
+    private static final String BENAR_HARGA = "✓ Harga valid";
+
+    JPanel panel = new JPanel(null);
     JTextField txtId = new JTextField();
     JTextField txtKode = new JTextField();
     JTextField txtNama = new JTextField();
@@ -19,72 +23,80 @@ public class ManajemenStok extends JFrame {
     JComboBox<String> cmbKategori = new JComboBox<>(
             new String[] { "Oli", "Ban", "Aki", "Rem", "Busi", "Sparepart", "Aksesoris" });
 
-    // Tombol-tombol
+    JLabel noteKode = new JLabel();
+    JLabel noteNama = new JLabel();
+    JLabel noteHarga = new JLabel();
+
     JButton btnTambah = new JButton("Tambah");
     JButton btnEdit = new JButton("Edit");
     JButton btnUpdate = new JButton("Update");
     JButton btnStatus = new JButton("Nonaktifkan");
 
-    // model = isi datanya, tabel = tampilannya
     DefaultTableModel model = new DefaultTableModel(
             new String[] { "ID", "Kode Barang", "Nama Barang", "Kategori", "Harga", "Stok", "Status" }, 0) {
         public boolean isCellEditable(int baris, int kolom) {
-            return false; // tabel nggak bisa diketik langsung
+            return false;
         }
     };
     JTable tabel = new JTable(model);
 
-    int barisDiedit = -1; // -1 artinya lagi nggak ngedit apa-apa
+    int barisDiedit = -1;
 
     public ManajemenStok() {
         setTitle("Manajemen Stok - Sumber Lancar");
         setSize(700, 520);
-        setResizable(false); // ukuran jendela dikunci
-        setLocationRelativeTo(null); // muncul di tengah layar
+        setResizable(false);
+        setLocationRelativeTo(null);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         add(panel);
 
-        // Kolom kiri
-        txtId.setEditable(false); // ID otomatis, nggak boleh diketik
+        txtId.setEditable(false);
         txtStok.setEditable(false);
         txtStok.setToolTipText("Stok berubah melalui transaksi pembelian/penjualan.");
+        txtKode.setEditable(false);
+        txtKode.setFocusable(false);
+        txtKode.setBackground(new Color(238, 238, 238));
+        txtKode.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(180, 180, 180)),
+                BorderFactory.createEmptyBorder(0, 6, 0, 6)));
         tambahInput("ID", 20, 15, txtId);
         tambahInput("Kode Barang", 20, 65, txtKode);
         tambahInput("Nama Barang", 20, 115, txtNama);
-        // Kolom kanan
         tambahInput("Kategori", 355, 15, cmbKategori);
         tambahInput("Harga", 355, 65, txtHarga);
         tambahInput("Stok (otomatis)", 355, 115, txtStok);
 
-        // Pasang "pengintai" biar dicek langsung pas ngetik
-        liveCheck(txtKode, 65, 20, () -> cekKode());
-        liveCheck(txtNama, 115, 20, () -> cekWajib(txtNama));
-        liveCheck(txtHarga, 65, 355, () -> cekAngka(txtHarga));
+        noteKode.setText(PETUNJUK_KODE);
+        noteKode.setForeground(Validasi.WARNA_PETUNJUK);
+        tambahCatatan(noteKode, 65, 20);
+        tambahCatatan(noteNama, 115, 20);
+        tambahCatatan(noteHarga, 65, 355);
 
-        // Edit dan Update ditaruh di tempat yang sama, gantian munculnya
+        liveCheck(txtNama, this::cekNamaBarang);
+        liveCheck(txtHarga, this::cekHarga);
+
+        Validasi.pasangHarga(txtHarga);
+        Validasi.pasangTeks(txtNama);
+
         tambahTombol(btnTambah, 20);
         tambahTombol(btnEdit, 240);
         tambahTombol(btnUpdate, 240);
         tambahTombol(btnStatus, 460);
 
-        // Tabel, dibungkus JScrollPane biar bisa di-scroll
         JScrollPane scroll = new JScrollPane(tabel);
         scroll.setBounds(20, 215, 645, 250);
         panel.add(scroll);
-        tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); // cuma bisa pilih 1 baris
-        tabel.getTableHeader().setReorderingAllowed(false); // kolom nggak bisa digeser
-        tabel.getColumnModel().getColumn(2).setPreferredWidth(180); // kolom nama dilebarin
+        tabel.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabel.getTableHeader().setReorderingAllowed(false);
+        tabel.getColumnModel().getColumn(2).setPreferredWidth(180);
 
-        // "Kalau tombol dipencet, jalankan method ini"
         btnTambah.addActionListener(e -> tambahBarang());
         btnEdit.addActionListener(e -> editBarang());
         btnUpdate.addActionListener(e -> updateBarang());
         btnStatus.addActionListener(e -> ubahStatus());
 
-        // Jalan tiap kita klik baris lain di tabel
         tabel.getSelectionModel().addListSelectionListener(e -> {
             int baris = tabel.getSelectedRow();
-            // Lagi ngedit tapi klik baris lain? Editnya dibatalin
             if (barisDiedit != -1 && baris != -1 && baris != barisDiedit) {
                 resetForm();
                 tabel.setRowSelectionInterval(baris, baris);
@@ -96,10 +108,9 @@ public class ManajemenStok extends JFrame {
         muatData();
     }
 
-    // Bikin tulisan + kotak isian. x = jarak dari kiri, y = jarak dari atas
     void tambahInput(String teks, int x, int y, JComponent input) {
         JLabel label = new JLabel(teks);
-        label.setBounds(x, y, 95, 28); // (x, y, lebar, tinggi)
+        label.setBounds(x, y, 95, 28);
         panel.add(label);
         input.setBounds(x + 100, y, 210, 28);
         panel.add(input);
@@ -110,82 +121,53 @@ public class ManajemenStok extends JFrame {
         panel.add(tombol);
     }
 
-    // Bikin catatan kecil di bawah kotak, isinya berubah tiap kita ngetik
-    // Supplier = method yang "dititipin", dipanggil pakai .get()
-    void liveCheck(JTextField kotak, int y, int x, Supplier<String> cek) {
-        JLabel catatan = new JLabel();
-        catatan.setForeground(Color.RED);
-        catatan.setBounds(x + 100, y + 29, 220, 16);
-        panel.add(catatan);
+    void tambahCatatan(JLabel note, int y, int x) {
+        note.setFont(new Font("SansSerif", Font.ITALIC, 11));
+        note.setBounds(x + 100, y + 29, 220, 16);
+        panel.add(note);
+    }
 
+    void liveCheck(JTextField kotak, Runnable cek) {
         kotak.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { // pas ngetik
-                catatan.setText(cek.get());
+            public void insertUpdate(DocumentEvent e) {
+                cek.run();
             }
 
-            public void removeUpdate(DocumentEvent e) { // pas hapus
-                // Kalau kotaknya kosong, catatannya ikut dikosongin
-                catatan.setText(kotak.getText().isEmpty() ? "" : cek.get());
+            public void removeUpdate(DocumentEvent e) {
+                cek.run();
             }
 
-            public void changedUpdate(DocumentEvent e) { // wajib ditulis, tapi nggak dipakai
+            public void changedUpdate(DocumentEvent e) {
             }
         });
     }
 
-    // ===== ATURAN CEK =====
-    // Kalau salah, balikin pesan error. Kalau aman, balikin teks kosong ""
-
-    String cekWajib(JTextField kotak) {
-        String value = kotak.getText().trim();
-        return value.isEmpty() ? "Wajib diisi"
-                : value.length() > 100 ? "Maksimal 100 karakter" : "";
+    boolean cekNamaBarang() {
+        String nama = txtNama.getText().trim();
+        String error = Validasi.cekNamaBarang(txtNama.getText());
+        return Validasi.tampilkanNote(noteNama, nama, error, PETUNJUK_NAMA, error, BENAR_NAMA);
     }
 
-    String cekKode() {
-        String kode = txtKode.getText().trim();
-        if (kode.isEmpty()) {
-            return "Wajib diisi";
-        }
-        if (kode.length() > 30) {
-            return "Maksimal 30 karakter";
-        }
-        // Cek satu-satu, ada kode yang kembar nggak
-        for (int i = 0; i < model.getRowCount(); i++) {
-            // equalsIgnoreCase = huruf besar/kecil dianggap sama
-            if (i != barisDiedit && kode.equalsIgnoreCase(model.getValueAt(i, 1).toString())) {
-                return "Kode sudah dipakai";
-            }
-        }
-        return "";
+    boolean cekHarga() {
+        String harga = txtHarga.getText().trim();
+        String error = Validasi.cekHarga(txtHarga.getText());
+        return Validasi.tampilkanNote(noteHarga, harga, error, PETUNJUK_HARGA, error, BENAR_HARGA);
     }
 
-    String cekAngka(JTextField kotak) {
-        // \\d{1,9} = angka doang, 1 sampai 9 digit (jadi nggak bisa minus)
-        return kotak.getText().trim().matches("\\d{1,9}") ? "" : "Isi angka bulat, maks 9 digit";
-    }
-
-    // true kalau semua isian aman. Kalau nggak, munculin popup
     boolean formValid() {
-        String[] hasil = { cekKode(), cekWajib(txtNama), cekAngka(txtHarga) };
-        String[] namaKotak = { "Kode Barang", "Nama Barang", "Harga" };
-        for (int i = 0; i < hasil.length; i++) {
-            if (!hasil[i].isEmpty()) {
-                JOptionPane.showMessageDialog(this, namaKotak[i] + ": " + hasil[i]);
-                return false;
-            }
+        boolean valid = cekNamaBarang() & cekHarga();
+        if (!valid) {
+            JOptionPane.showMessageDialog(this, "Periksa kembali data yang belum sesuai ketentuan!");
         }
-        return true;
+        return valid;
     }
-
-    // ===== AKSI TOMBOL =====
 
     void tambahBarang() {
         if (!formValid()) {
-            return; // berhenti, nggak jadi disimpan
+            return;
         }
         try {
-            BengkelApp.createProduct(txtKode.getText(), txtNama.getText(),
+            BengkelApp.createProduct(txtNama.getText(),
                     cmbKategori.getSelectedItem().toString(), Integer.parseInt(txtHarga.getText().trim()));
             muatData();
             resetForm();
@@ -200,7 +182,7 @@ public class ManajemenStok extends JFrame {
         }
         try {
             int id = Integer.parseInt(txtId.getText());
-            BengkelApp.updateProduct(id, txtKode.getText(), txtNama.getText(),
+            BengkelApp.updateProduct(id, txtNama.getText(),
                     cmbKategori.getSelectedItem().toString(), Integer.parseInt(txtHarga.getText().trim()));
             muatData();
             resetForm();
@@ -209,7 +191,6 @@ public class ManajemenStok extends JFrame {
         }
     }
 
-    // Kebalikannya: pindahin isi tabel ke form
     void editBarang() {
         int baris = tabel.getSelectedRow();
         if (baris == -1) {
@@ -217,7 +198,7 @@ public class ManajemenStok extends JFrame {
             return;
         }
         baris = tabel.convertRowIndexToModel(baris);
-        barisDiedit = baris; // harus diisi duluan, biar kodenya sendiri nggak dianggap kembar
+        barisDiedit = baris;
         txtId.setText(model.getValueAt(baris, 0).toString());
         txtKode.setText(model.getValueAt(baris, 1).toString());
         txtNama.setText(model.getValueAt(baris, 2).toString());
@@ -230,7 +211,6 @@ public class ManajemenStok extends JFrame {
         btnUpdate.setVisible(true);
     }
 
-    // Aktif jadi Nonaktif, Nonaktif jadi Aktif
     void ubahStatus() {
         int baris = tabel.getSelectedRow();
         if (baris == -1) {
@@ -248,26 +228,27 @@ public class ManajemenStok extends JFrame {
         }
     }
 
-    // Tulisan tombol ngikutin status barang yang dipilih
     void aturTombolStatus() {
         int baris = tabel.getSelectedRow();
         if (baris != -1) {
             baris = tabel.convertRowIndexToModel(baris);
         }
-        btnStatus.setEnabled(baris != -1); // mati kalau belum pilih barang
+        btnStatus.setEnabled(baris != -1);
         boolean nonaktif = baris != -1 && model.getValueAt(baris, 6).equals("Nonaktif");
         btnStatus.setText(nonaktif ? "Aktifkan" : "Nonaktifkan");
     }
 
-    // Balikin semuanya ke kondisi awal
     void resetForm() {
         barisDiedit = -1;
         txtId.setText("");
-        for (JTextField kotak : new JTextField[] { txtKode, txtNama, txtHarga }) {
+        txtKode.setText("Otomatis");
+        for (JTextField kotak : new JTextField[] { txtNama, txtHarga }) {
             kotak.setText("");
         }
         txtStok.setText("");
         cmbKategori.setSelectedIndex(0);
+        cekNamaBarang();
+        cekHarga();
         btnTambah.setEnabled(true);
         btnEdit.setVisible(true);
         btnUpdate.setVisible(false);
@@ -288,10 +269,9 @@ public class ManajemenStok extends JFrame {
     }
 
     void tampilkanError(String judul, SQLException error) {
-        JOptionPane.showMessageDialog(this, error.getMessage(), judul, JOptionPane.ERROR_MESSAGE);
+        Validasi.showError(this, error.getMessage(), judul);
     }
 
-    // Program mulai jalan dari sini
     public static void main(String[] args) {
         javax.swing.SwingUtilities.invokeLater(LoginRegister::tampilkan);
     }

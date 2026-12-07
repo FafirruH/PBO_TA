@@ -1,4 +1,3 @@
-import java.awt.Color;
 import java.awt.Font;
 import java.sql.SQLException;
 import javax.swing.JButton;
@@ -16,10 +15,6 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 
 public class ManajemenSupplier extends JFrame {
-
-    private static final Color ABU = new Color(110, 110, 110);
-    private static final Color MERAH = new Color(200, 30, 30);
-    private static final Color HIJAU = new Color(25, 135, 84);
 
     private final JTextField txtId = new JTextField();
     private final JTextField txtNama = new JTextField();
@@ -85,10 +80,13 @@ public class ManajemenSupplier extends JFrame {
         scroll.setBounds(20, 257, 645, 208);
         panel.add(scroll);
 
-        // Validasi langsung saat mengetik
         pasangLiveCheck(txtNama, this::cekNama);
         pasangLiveCheck(txtTelp, this::cekTelp);
         pasangLiveCheck(txtAlamat, this::cekAlamat);
+
+        Validasi.pasangTeks(txtNama);
+        Validasi.pasangTelepon(txtTelp);
+        Validasi.pasangAlamat(txtAlamat);
 
         btnCreate.addActionListener(e -> create());
         btnEdit.addActionListener(e -> edit());
@@ -97,7 +95,6 @@ public class ManajemenSupplier extends JFrame {
         tabel.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 int row = tabel.getSelectedRow();
-                // Pindah baris saat sedang edit = batalkan edit
                 if (barisDiedit != -1 && row != -1 && row != barisDiedit) {
                     resetForm();
                     muatData();
@@ -108,6 +105,7 @@ public class ManajemenSupplier extends JFrame {
         });
 
         resetForm();
+        muatData();
     }
 
     private void tambahInput(JPanel panel, String teks, int y, JTextField input, JLabel note) {
@@ -144,40 +142,33 @@ public class ManajemenSupplier extends JFrame {
 
     private boolean cekNama() {
         String nama = txtNama.getText().trim();
-        return tampilkanNote(noteNama, nama, nama.length() >= 3 && nama.length() <= 100,
-                "Minimal 3, maksimal 100 karakter",
-                "* Nama Supplier harus 3-100 karakter",
-                "✓ Nama valid");
+        String error = "";
+        if (!nama.isEmpty() && (nama.length() < 3 || nama.length() > 100)) {
+            error = "Nama Supplier harus 3-100 karakter.";
+        }
+        return Validasi.tampilkanNote(noteNama, nama, error,
+                "Minimal 3, maksimal 100 karakter", error, "✓ Nama valid");
     }
 
     private boolean cekTelp() {
         String telp = txtTelp.getText().trim();
-        String normalized = telp.replaceAll("[\\s\\-().+]", "");
-        boolean valid = normalized.matches("(08|62)[0-9]{8,13}") && telp.length() <= 20;
-        return tampilkanNote(noteTelp, telp, valid,
+        String error = Validasi.cekTelepon(txtTelp.getText());
+        return Validasi.tampilkanNote(noteTelp, telp, error,
                 "Awali 08/62, panjang 10-15 digit",
-                "* Tidak sesuai! Harus diawali 08/62 dan terdiri dari 10-15 digit",
+                error.isEmpty() ? "Tidak sesuai! Harus diawali 08/62 dan terdiri dari 10-15 digit" : error,
                 "✓ No Telp valid");
     }
 
     private boolean cekAlamat() {
         String alamat = txtAlamat.getText().trim();
-        return tampilkanNote(noteAlamat, alamat, !alamat.isEmpty() && alamat.length() <= 500,
+        String error = Validasi.cekAlamat(txtAlamat.getText(), true);
+        return Validasi.tampilkanNote(noteAlamat, alamat, error,
                 "Wajib diisi, maksimal 500 karakter",
-                alamat.isEmpty() ? "* Alamat wajib diisi" : "* Alamat maksimal 500 karakter",
+                error.isEmpty() ? "Alamat wajib diisi" : error,
                 "✓ Alamat terisi");
     }
 
-    // Abu-abu jika kosong, merah jika salah, hijau jika benar
-    private boolean tampilkanNote(JLabel note, String isi, boolean valid,
-            String petunjuk, String salah, String benar) {
-        note.setText(isi.isEmpty() ? petunjuk : valid ? benar : salah);
-        note.setForeground(isi.isEmpty() ? ABU : valid ? HIJAU : MERAH);
-        return valid;
-    }
-
     private boolean formValid() {
-        // & (bukan &&) supaya semua note diperbarui
         boolean valid = cekNama() & cekTelp() & cekAlamat();
         if (!valid) {
             JOptionPane.showMessageDialog(this, "Periksa kembali data yang belum sesuai ketentuan!");

@@ -1,4 +1,3 @@
-import java.awt.Color;
 import java.awt.Font;
 import java.sql.SQLException;
 import javax.swing.JButton;
@@ -15,30 +14,11 @@ import javax.swing.event.DocumentListener;
 
 public class LoginRegister {
 
-    private static final Color WARNA_PETUNJUK = new Color(110, 110, 110);
-    private static final Color WARNA_ERROR = new Color(200, 30, 30);
-    private static final Color WARNA_VALID = new Color(25, 135, 84);
-
-    private static String cekUsername(String value) {
-        return value.trim().matches("[A-Za-z]{3,50}") ? "" : "Username harus 3-50 huruf, tanpa spasi";
-    }
-
-    private static String cekNama(String value) {
-        return value.trim().matches("[A-Za-z ]{3,100}") ? "" : "Nama harus 3-100 huruf";
-    }
-
-    private static String cekPassword(String value) {
-        return value.length() >= 8 ? "" : "Password minimal 8 karakter";
-    }
-
-    private static String cekTelp(String value) {
-        String angka = value.replaceAll("[\\s\\-().+]", "");
-        return angka.matches("(08|62)\\d{8,13}") && value.trim().length() <= 20
-                ? "" : "Awali 08/62, panjang 10-15 digit";
-    }
-
-    private static String cekAlamat(String value) {
-        return value.length() <= 500 ? "" : "Alamat maksimal 500 karakter";
+    private static void aturCatatan(JLabel note, boolean kosong, boolean valid,
+            String petunjuk, String salah, String benar) {
+        note.setText(kosong ? petunjuk : valid ? benar : "* " + salah);
+        note.setForeground(kosong ? Validasi.WARNA_PETUNJUK
+                : valid ? Validasi.WARNA_VALID : Validasi.WARNA_ERROR);
     }
 
     private static boolean adaError(JFrame frame, String... messages) {
@@ -86,12 +66,6 @@ public class LoginRegister {
         });
     }
 
-    private static void aturCatatan(JLabel note, boolean kosong, boolean valid,
-            String petunjuk, String salah, String benar) {
-        note.setText(kosong ? petunjuk : valid ? benar : "* " + salah);
-        note.setForeground(kosong ? WARNA_PETUNJUK : valid ? WARNA_VALID : WARNA_ERROR);
-    }
-
     private static JButton tambahTombol(JPanel panel, String text, int x, int y) {
         JButton button = new JButton(text);
         button.setBounds(x, y, 110, 30);
@@ -99,16 +73,16 @@ public class LoginRegister {
         return button;
     }
 
-    private static JFrame buatFrame(String title, int height) {
+    private static JFrame buatFrame(String title) {
         JFrame frame = new JFrame(title);
-        frame.setSize(700, height);
+        frame.setSize(700, 520);
         frame.setLocationRelativeTo(null);
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         return frame;
     }
 
     private static void tampilkanProfil(BengkelApp.User user) {
-        JFrame frame = buatFrame("Profil Saya", 450);
+        JFrame frame = buatFrame("Profil Saya");
         JPanel panel = new JPanel(null);
         frame.add(panel);
 
@@ -127,15 +101,19 @@ public class LoginRegister {
         JLabel info = new JLabel("(Kosongkan jika password tidak ingin diubah)");
         info.setBounds(260, 247, 350, 25);
         panel.add(info);
+
+        Validasi.pasangNama(txtNama);
+        Validasi.pasangTelepon(txtTelp);
+        Validasi.pasangAlamat(txtAlamat);
         JButton simpan = tambahTombol(panel, "Simpan", 260, 285);
         JButton logout = tambahTombol(panel, "Logout", 390, 285);
 
         simpan.addActionListener(event -> {
             String password = new String(txtPassword.getPassword());
             String address = txtAlamat.getText().trim();
-            if (adaError(frame, cekNama(txtNama.getText()),
-                    password.isEmpty() ? "" : cekPassword(password),
-                    cekTelp(txtTelp.getText()), cekAlamat(address))) {
+            if (adaError(frame, Validasi.cekNama(txtNama.getText()),
+                    Validasi.cekPassword(password, false),
+                    Validasi.cekTelepon(txtTelp.getText()), Validasi.cekAlamat(address))) {
                 return;
             }
             try {
@@ -156,7 +134,7 @@ public class LoginRegister {
     }
 
     public static void tampilkan() {
-        JFrame frame = buatFrame("Login & Register", 520);
+        JFrame frame = buatFrame("Login & Register");
         JTabbedPane tabs = new JTabbedPane();
 
         JPanel loginPanel = new JPanel(null);
@@ -195,25 +173,31 @@ public class LoginRegister {
             String phone = txtTelp.getText().trim();
             String address = txtAlamat.getText().trim();
 
-            aturCatatan(noteUsername, username.isEmpty(), cekUsername(username).isEmpty(),
-                    "3-50 huruf, tanpa spasi", "Username harus 3-50 huruf, tanpa spasi", "✓ Username valid");
-            aturCatatan(noteNama, name.isEmpty(), cekNama(name).isEmpty(),
+            aturCatatan(noteUsername, username.isEmpty(), Validasi.cekUsername(username).isEmpty(),
+                    "3-50 huruf/angka, tanpa spasi", "Username harus 3-50 huruf/angka, tanpa spasi",
+                    "✓ Format username valid");
+            aturCatatan(noteNama, name.isEmpty(), Validasi.cekNama(name).isEmpty(),
                     "3-100 huruf", "Nama harus 3-100 huruf", "✓ Nama valid");
-            aturCatatan(notePassword, password.isEmpty(), cekPassword(password).isEmpty(),
+            aturCatatan(notePassword, password.isEmpty(), Validasi.cekPassword(password, true).isEmpty(),
                     "Minimal 8 karakter", "Password minimal 8 karakter", "✓ Password valid");
             boolean passwordMatch = !password2.isEmpty() && password.equals(password2);
             aturCatatan(notePassword2, password2.isEmpty(), passwordMatch,
                     "Ulangi password", "Password tidak sama", "✓ Password sama");
-            aturCatatan(noteTelp, phone.isEmpty(), cekTelp(phone).isEmpty(),
+            aturCatatan(noteTelp, phone.isEmpty(), Validasi.cekTelepon(phone).isEmpty(),
                     "Awali 08/62, panjang 10-15 digit", "Nomor harus diawali 08/62 dan terdiri dari 10-15 digit",
                     "✓ Nomor valid");
-            aturCatatan(noteAlamat, address.isEmpty(), cekAlamat(address).isEmpty(),
+            aturCatatan(noteAlamat, address.isEmpty(), Validasi.cekAlamat(address).isEmpty(),
                     "Opsional, maksimal 500 karakter", "Alamat maksimal 500 karakter", "✓ Alamat valid");
         };
         for (JTextField field : new JTextField[] { txtUser, txtNama, txtPass, txtPass2, txtTelp, txtAlamat }) {
             pasangLiveCheck(field, updateRegisterFeedback);
         }
         updateRegisterFeedback.run();
+
+        Validasi.pasangUsername(txtUser);
+        Validasi.pasangNama(txtNama);
+        Validasi.pasangTelepon(txtTelp);
+        Validasi.pasangAlamat(txtAlamat);
 
         tabs.addTab("Login", loginPanel);
         tabs.addTab("Register", registerPanel);
@@ -252,8 +236,9 @@ public class LoginRegister {
             String address = txtAlamat.getText().trim();
             String passwordMatch = password.equals(new String(txtPass2.getPassword()))
                     ? "" : "Password tidak sama";
-            if (adaError(frame, cekUsername(username), cekNama(txtNama.getText()), cekPassword(password),
-                    passwordMatch, cekTelp(txtTelp.getText()), cekAlamat(address))) {
+            if (adaError(frame, Validasi.cekUsername(username), Validasi.cekNama(txtNama.getText()),
+                    Validasi.cekPassword(password, true), passwordMatch,
+                    Validasi.cekTelepon(txtTelp.getText()), Validasi.cekAlamat(address))) {
                 return;
             }
             try {
