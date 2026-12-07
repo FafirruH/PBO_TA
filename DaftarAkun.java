@@ -49,7 +49,7 @@ public class DaftarAkun extends JFrame {
     public DaftarAkun(BengkelApp.User currentUser) {
         this.currentUser = currentUser;
         setTitle("Manajemen Akun");
-        setSize(700, 520);
+        setSize(700, 560);
         setResizable(false);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);

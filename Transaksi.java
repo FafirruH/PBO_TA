@@ -64,7 +64,7 @@ public class Transaksi extends JFrame {
     public Transaksi(BengkelApp.User actor) {
         this.actor = actor;
         setTitle("Manajemen Transaksi - Sumber Lancar");
-        setSize(700, 520);
+        setSize(860, 720);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
 

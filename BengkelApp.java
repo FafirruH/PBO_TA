@@ -1,3 +1,10 @@
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.Window;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -7,10 +14,13 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 public final class BengkelApp {
@@ -557,14 +567,26 @@ public final class BengkelApp {
     static void tampilkanMenu(User user) {
         JFrame frame = new JFrame("Bengkel Sumber Lancar - " + user.name);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setSize(700, 520);
-        frame.setLocationRelativeTo(null);
 
-        JPanel panel = new JPanel(new java.awt.GridLayout(0, 1, 8, 8));
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(20, 36, 24, 36));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1;
+
+        JLabel judul = new JLabel("Menu Utama", SwingConstants.CENTER);
+        judul.setFont(judul.getFont().deriveFont(Font.BOLD, 18f));
+        c.gridy = 0;
+        c.insets = new Insets(0, 0, 18, 0);
+        panel.add(judul, c);
+
+        JPanel isi = new JPanel(new GridLayout(0, 1, 0, 12));
+        isi.setOpaque(false);
         if ("ADMIN".equals(user.role)) {
             JButton akun = new JButton("Manajemen Akun");
             akun.addActionListener(event -> new DaftarAkun(user));
-            panel.add(akun);
+            isi.add(akun);
         }
         if ("ADMIN".equals(user.role) || "MECHANIC".equals(user.role)) {
             JButton stok = new JButton("Manajemen Stok");
@@ -573,14 +595,24 @@ public final class BengkelApp {
             supplier.addActionListener(event -> new ManajemenSupplier().setVisible(true));
             JButton transaksi = new JButton("Transaksi");
             transaksi.addActionListener(event -> new Transaksi(user).setVisible(true));
-            panel.add(stok);
-            panel.add(supplier);
-            panel.add(transaksi);
+            isi.add(stok);
+            isi.add(supplier);
+            isi.add(transaksi);
         }
         JButton logout = new JButton("Keluar");
         logout.addActionListener(event -> keluarAplikasi());
-        panel.add(logout);
+        isi.add(logout);
+
+        for (Component tombol : isi.getComponents()) {
+            tombol.setPreferredSize(new Dimension(260, 40));
+        }
+        c.gridy = 1;
+        c.insets = new Insets(0, 0, 0, 0);
+        panel.add(isi, c);
+
         frame.add(panel);
+        frame.pack();
+        frame.setLocationRelativeTo(null);
         frame.setVisible(true);
     }
 
