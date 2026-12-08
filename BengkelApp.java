@@ -279,7 +279,8 @@ public final class BengkelApp {
                 || category == null || category.trim().isEmpty() || price < 0) {
             throw new SQLException("Data barang tidak memenuhi aturan validasi.");
         }
-        String sql = "INSERT INTO products (nama_barang, jenis_barang, harga_jual_default) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO products (kode_barang, nama_barang, jenis_barang, harga_jual_default) "
+                + "VALUES ('BRG-' || lpad((COALESCE((SELECT MAX(id) FROM products), 0) + 1)::text, 4, '0'), ?, ?, ?)";
         try (Connection connection = getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, name.trim());
