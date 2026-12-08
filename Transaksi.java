@@ -80,8 +80,9 @@ public class Transaksi extends JFrame {
         add(panel);
 
         cmbTipe.addActionListener(e -> {
+            keranjang.clear();
+            spinJumlah.setValue(1);
             muatPilihanPihak();
-            perbaruiInfoBarang();
             perbaruiKeranjang();
         });
         cmbPihak.addActionListener(e -> pihakDipilihBerubah());
