@@ -41,6 +41,8 @@ public class Transaksi extends JFrame {
     }
 
     private final List<BarisKeranjang> keranjang = new ArrayList<>();
+    private boolean memuatPilihanPihak;
+    private Object pihakTerakhir;
     private final DefaultTableModel modelKeranjang = new DefaultTableModel(
             new String[] { "Kode", "Nama Barang", "Jumlah", "Harga Satuan", "Subtotal" }, 0) {
         @Override
@@ -82,6 +84,7 @@ public class Transaksi extends JFrame {
             perbaruiInfoBarang();
             perbaruiKeranjang();
         });
+        cmbPihak.addActionListener(e -> pihakDipilihBerubah());
         cmbBarang.addActionListener(e -> perbaruiInfoBarang());
         cmbPihak.setRenderer(new DefaultListCellRenderer() {
             @Override
@@ -195,36 +198,58 @@ public class Transaksi extends JFrame {
     }
 
     private void muatPilihanPihak() {
-        cmbPihak.removeAllItems();
-        cmbPihak.addItem("");
+        memuatPilihanPihak = true;
         try {
-            if (pembelian()) {
-                for (BengkelApp.Supplier supplier : BengkelApp.getActiveSuppliers()) {
-                    cmbPihak.addItem(supplier);
+            cmbPihak.removeAllItems();
+            cmbPihak.addItem("");
+            try {
+                if (pembelian()) {
+                    for (BengkelApp.Supplier supplier : BengkelApp.getActiveSuppliers()) {
+                        cmbPihak.addItem(supplier);
+                    }
+                } else {
+                    for (BengkelApp.User user : BengkelApp.getUsers()) {
+                        if (user.active && "CUSTOMER".equals(user.role)) {
+                            cmbPihak.addItem(user);
+                        }
+                    }
                 }
-            } else {
-                for (BengkelApp.User user : BengkelApp.getUsers()) {
-                    if (user.active && "CUSTOMER".equals(user.role)) {
-                        cmbPihak.addItem(user);
+            } catch (SQLException ex) {
+                pesanError(ex.getMessage(), "Gagal memuat data pihak");
+            }
+
+            cmbPihak.setSelectedIndex(0);
+
+            boolean diriSendiri = !pembelian() && "CUSTOMER".equals(actor.role);
+            cmbPihak.setEnabled(!diriSendiri);
+            if (diriSendiri) {
+                for (int i = 0; i < cmbPihak.getItemCount(); i++) {
+                    Object item = cmbPihak.getItemAt(i);
+                    if (item instanceof BengkelApp.User && ((BengkelApp.User) item).id == actor.id) {
+                        cmbPihak.setSelectedIndex(i);
+                        break;
                     }
                 }
             }
-        } catch (SQLException ex) {
-            pesanError(ex.getMessage(), "Gagal memuat data pihak");
+        } finally {
+            pihakTerakhir = cmbPihak.getSelectedItem();
+            memuatPilihanPihak = false;
         }
-        cmbPihak.setSelectedIndex(0);
+        cekPihak();
+    }
 
-        boolean diriSendiri = !pembelian() && "CUSTOMER".equals(actor.role);
-        cmbPihak.setEnabled(!diriSendiri);
-        if (diriSendiri) {
-            for (int i = 0; i < cmbPihak.getItemCount(); i++) {
-                Object item = cmbPihak.getItemAt(i);
-                if (item instanceof BengkelApp.User && ((BengkelApp.User) item).id == actor.id) {
-                    cmbPihak.setSelectedIndex(i);
-                    break;
-                }
-            }
+    private void pihakDipilihBerubah() {
+        if (memuatPilihanPihak) {
+            return;
         }
+        Object pihakBaru = cmbPihak.getSelectedItem();
+        if (pihakTerakhir != pihakBaru && (pihakTerakhir instanceof BengkelApp.User
+                || pihakTerakhir instanceof BengkelApp.Supplier)) {
+            keranjang.clear();
+            spinJumlah.setValue(1);
+            perbaruiKeranjang();
+        }
+        pihakTerakhir = pihakBaru;
         cekPihak();
     }
 
